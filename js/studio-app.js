@@ -96,7 +96,7 @@ const DEMO_PRESETS = {
     },
   },
   blackhole: {
-    assetUrl: "./assets/blackhole-demo.webp",
+    assetUrl: "./assets/gargantua-demo.webp",
     assetMime: "image/webp",
     fxPreset: "cosmic_accretion",
     aiSubject:
