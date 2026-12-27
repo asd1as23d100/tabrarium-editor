@@ -21,16 +21,16 @@ import {
   validateWorkDetailed,
   packTabrarium,
   unpackTabrarium,
-} from "./tabrarium-protocol.js";
+} from "./tabrarium-protocol.js?v=512mb";
 
 import {
   contrastRatio,
   extractPaletteFromSource,
   buildWallpaperPrompt,
   buildUniversalAgentPrompt,
-} from "./palette-prompt.js";
+} from "./palette-prompt.js?v=512mb";
 
-import { DynamicFxCompositor } from "./fx-compositor.js";
+import { DynamicFxCompositor } from "./fx-compositor.js?v=512mb";
 
 const $ = (id) => document.getElementById(id);
 
