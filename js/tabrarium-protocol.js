@@ -11,8 +11,8 @@ export const MAGIC_LEGACY = "TABR01\r\n";
 
 export const LIMITS = {
   MAX_HEADER: 32768,
-  MAX_MEDIA_BYTES: 96 * 1024 * 1024,
-  MAX_PIXELS: 48_000_000,
+  MAX_MEDIA_BYTES: 512 * 1024 * 1024,
+  MAX_PIXELS: 100_000_000,
   MAX_NAME_LEN: 40,
   MAX_SKIN_LABEL_LEN: 24,
   MAX_WIDGETS: 6,
@@ -292,7 +292,7 @@ export async function checkMediaSignature(blob, mime = blob?.type) {
     return { ok: false, reason: `不支持的媒体 MIME 类型 (${mime || "未知"})` };
   }
   if (blob.size <= 0 || blob.size > LIMITS.MAX_MEDIA_BYTES) {
-    return { ok: false, reason: "媒体大小超出 96 MB 上限或为空" };
+    return { ok: false, reason: `媒体大小超出 ${Math.round(LIMITS.MAX_MEDIA_BYTES / (1024 * 1024))} MB 上限或为空` };
   }
   const headBytes = new Uint8Array(await blob.slice(0, 64).arrayBuffer());
   const head = String.fromCharCode(...headBytes);
@@ -338,7 +338,7 @@ export async function probeMediaDimensions(blob) {
     const duration = isVideo && Number.isFinite(el.duration) ? el.duration : 0;
     const pixels = width * height;
     if (pixels <= 0 || pixels > LIMITS.MAX_PIXELS) {
-      throw new Error(`素材像素总量 (${pixels.toLocaleString()}) 超过 4800 万像素上限`);
+      throw new Error(`素材像素总量 (${pixels.toLocaleString()}) 超过 ${Math.round(LIMITS.MAX_PIXELS / 10_000)} 万像素上限`);
     }
     return { width, height, pixels, isVideo, duration, mime, bytes: blob.size };
   } finally {
@@ -633,7 +633,7 @@ export async function packTabrarium(draft, mediaBlob, mediaMeta) {
 
 export async function unpackTabrarium(file) {
   if (!file || file.size < 12 || file.size > LIMITS.MAX_MEDIA_BYTES + LIMITS.MAX_HEADER + 12) {
-    throw new Error("文件为空或超过 96 MB 上限");
+    throw new Error(`文件为空或超过 ${Math.round(LIMITS.MAX_MEDIA_BYTES / (1024 * 1024))} MB 上限`);
   }
   const head = await file.slice(0, 12).arrayBuffer();
   const signature = new TextDecoder().decode(head.slice(0, 8));

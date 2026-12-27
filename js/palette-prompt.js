@@ -238,7 +238,7 @@ export function buildUniversalAgentPrompt(subject = "《赛马娘》角色印象
 
 ## 2. 扩展源码级硬约束（workshop-data.js + preferences.js + skin-engine.js）
 - 二进制结构：\`b"TABR03\\r\\n"\` (8B) + 4B 大端 \`uint32\` JSON 字节长 + 紧凑 UTF-8 JSON（\`separators=(",",":")\`）+ 媒体二进制流。
-- 容量上限：JSON 头部 ≤ \`32768\` B，媒体 ≤ \`96 MB\`，像素总数 ≤ \`48,000,000\`，无音频轨 \`2560×1440\` 30fps H.264 MP4（\`+faststart\`）或 WebM/WebP。
+- 容量上限：JSON 头部 ≤ \`32768\` B，媒体 ≤ \`512 MB\`（未修改的原版扩展仍为 \`96 MB\`），像素总数 ≤ \`100,000,000\`，无音频轨 \`2560×1440\` 30fps H.264 MP4（\`+faststart\`）或 WebM/WebP。
 - **最关键枚举锁**：外层 \`look.accent\` **严禁填自定义色值**，必须从 \`["#bbecff", "#a2f5d6", "#fac8d1", "#fadd9c", "#cdc2ff"]\` 5 个预设中选 1 个！真正的自定义强调色写在 \`look.skin.accent\`（内层 \`skin\` 的 \`accent/text/panel/field/clock/rim\` 支持任意 6 位 \`#rrggbb\`）。
 - 字符串开关：\`wall.speed\` 为 \`"0.5"|"0.75"|"1"|"1.25"|"1.5"|"2"\`；\`showClock/showDate/showQuery/hideDock/showGuide/showGlass/showNames\` 必须是字符串 \`"0"\` 或 \`"1"\`；\`parts[*].visible\` 必须是布尔值 \`true/false\`。
 - \`look.skin\` 范围：\`version: 1\`，\`name/palette/tone\` 各 1..24 字符（禁 \`<>\`），\`glow: 0..36\`，\`tracking: -2..10\`，\`radius: 0..36\`，\`density: 70..100\`；外层 \`glass: 0..40\`，\`opacity: 15..90\`，\`size: 75..110\`，\`space: 0..12\`。

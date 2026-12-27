@@ -6,6 +6,7 @@
  */
 
 import {
+  LIMITS,
   OUTER_ACCENTS,
   THEME_KITS,
   SKIN_SPECS,
@@ -462,13 +463,13 @@ async function saveProjectFile() {
     };
 
     if (state.mediaBlob && state.draft.wall?.source === "file") {
-      if (state.mediaBlob.size <= 16 * 1024 * 1024) {
+      if (state.mediaBlob.size <= 64 * 1024 * 1024) {
         proj.media = {
           mime: state.mediaBlob.type,
           dataUrl: await blobToDataUrl(state.mediaBlob),
         };
       } else {
-        notify("媒体超过 16 MB，工程文件已保存全部配置（下次打开需重新拖入视频）");
+        notify("媒体超过 64 MB，工程文件已保存全部配置（下次打开需重新拖入视频）");
       }
     }
 
@@ -1211,7 +1212,8 @@ function syncValidationAndTelemetry() {
     const cr = contrastRatio(state.draft.look.skin.text, state.draft.look.skin.panel);
     $("telemetryContrast").textContent = `对比度 ${cr.toFixed(1)}:1`;
   }
-  $("telemetrySize").textContent = `${(report.totalBytes / (1024 * 1024)).toFixed(2)} / 96 MB`;
+  const maxMb = Math.round(LIMITS.MAX_MEDIA_BYTES / (1024 * 1024));
+  $("telemetrySize").textContent = `${(report.totalBytes / (1024 * 1024)).toFixed(2)} / ${maxMb} MB`;
 }
 
 function syncAll() {
