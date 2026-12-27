@@ -6,7 +6,7 @@
   <title>Tabrarium Theme Studio</title>
   <meta name="description" content="Tabrarium 可视化主题工坊编辑器：支持新建与保存工程文件、既有 .tabrarium 拆包、磁吸对齐布局、壁纸智能取色、浏览器端无缝动态壁纸合成与 TABR03 校验打包。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='28' fill='%23ffffff'%3ETB%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles.css?v=512mb" />
+  <link rel="stylesheet" href="./styles.css?v=dock4" />
 </head>
 <body>
   <!-- Global Drag & Drop Overlay -->
@@ -256,41 +256,59 @@
             </div>
           </div>
 
-          <!-- Tabrarium HUD Layer -->
-          <div id="tbHudLayer" class="tb-hud-layer" data-search="halo" data-button="ring" data-dock="float" data-material="frost" data-desktop="minimal" data-side="left">
-            <div id="partTime" class="tb-part" data-part-id="time" title="拖拽移动（支持磁吸对齐，按住 Alt 可自由微调）">
-              <div id="partTimeContent" class="tb-time">15:40</div>
-            </div>
-
-            <div id="partToday" class="tb-part" data-part-id="today" title="拖拽移动（支持磁吸对齐，按住 Alt 可自由微调）">
-              <div id="partTodayContent" class="tb-today">12月27日 周日</div>
-            </div>
-
-            <div id="partSearch" class="tb-part" data-part-id="search" title="拖拽移动（支持磁吸对齐，按住 Alt 可自由微调）">
-              <div class="tb-search-box">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="opacity:0.85;flex-shrink:0;">
-                  <circle cx="11" cy="11" r="7"></circle>
-                  <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
-                </svg>
-                <span style="opacity:0.72;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">搜索网页或输入网址…</span>
-                <span id="partSearchSplitBtn" class="tb-search-btn" hidden>搜索</span>
+          <!-- Tabrarium Authentic Desktop HUD Layer (All 4 Real Modes) -->
+          <div id="tbHudLayer" class="tb-hud-layer" data-search="halo" data-button="ring" data-dock="float" data-material="frost" data-desktop="bottom" data-side="left">
+            <!-- Top Header Bar: Left Layout Button + Right 5 Tool Buttons -->
+            <div id="tbHeaderBar" class="tb-header-bar">
+              <button type="button" id="tbHeaderLayout" class="tb-tool-btn tb-header-layout-btn" title="点击切换桌面 Dock 模式"></button>
+              <div id="tbCornerTools" class="tb-tools">
+                <div id="tbToolZen" class="tb-tool-btn" title="欣赏壁纸"></div>
+                <div id="tbToolWorkshop" class="tb-tool-btn" title="创意工坊"></div>
+                <div id="tbToolPet" class="tb-tool-btn" title="橘猫工具栏"></div>
+                <div id="tbToolWall" class="tb-tool-btn" title="壁纸"></div>
+                <div id="tbToolSettings" class="tb-tool-btn" title="设置"></div>
               </div>
             </div>
 
-            <div id="tbCornerTools" class="tb-tools">
-              <div class="tb-tool-btn">✦</div>
-              <div class="tb-tool-btn">◐</div>
-              <div class="tb-tool-btn">⚙</div>
+            <!-- Core Parts: Time, Date, Bing Search Bar -->
+            <div id="partTime" class="tb-part" data-part-id="time" title="拖拽移动（支持磁吸对齐，按住 Alt 自由微调）">
+              <div id="partTimeContent" class="tb-time">20:30</div>
             </div>
 
+            <div id="partToday" class="tb-part" data-part-id="today" title="拖拽移动（支持磁吸对齐，按住 Alt 自由微调）">
+              <div id="partTodayContent" class="tb-today">12月27日星期日</div>
+            </div>
+
+            <div id="partSearch" class="tb-part" data-part-id="search" title="拖拽移动（支持磁吸对齐，按住 Alt 自由微调）">
+              <div class="tb-search-box">
+                <span class="tb-engine-pill">
+                  <b class="tb-bing-b">B</b>
+                  <svg class="tb-bing-chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5L6 7.5L9 4.5"/></svg>
+                </span>
+                <span class="tb-search-placeholder">用 Bing 搜索</span>
+                <span id="partSearchMag" class="tb-search-mag">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.8"/><path d="M15.8 15.8L20.5 20.5"/></svg>
+                </span>
+              </div>
+            </div>
+
+            <!-- Mode 4: Classic 常显 Two-Column Glass Section (Calendar + 6x3 App Grid) -->
+            <div id="tbClassicSection" class="tb-classic-section" hidden>
+              <article id="tbClassicCalendar" class="tb-classic-card tb-classic-cal"></article>
+              <div id="tbClassicApps" class="tb-classic-card tb-classic-apps"></div>
+            </div>
+
+            <!-- Mode 3: Minimal 极简侧栏 Left Edge 9-Dot Shelf Trigger -->
+            <div id="tbShelf" class="tb-tool-btn tb-shelf" hidden title="极简侧栏 · 全部应用"></div>
+
+            <!-- Mode 1 & 2: Bottom Dock / Side Dock (Left & Right) + Hide Guide Indicator -->
+            <div id="tbDockZone" class="tb-dock-zone">
+              <nav id="tbDock" class="tb-dock" aria-label="Dock 栏预览"></nav>
+              <div id="tbDockGuide" class="tb-dock-guide" hidden></div>
+            </div>
+
+            <!-- Declarative Workshop Widgets (items[0..5]) -->
             <div id="tbWidgetsContainer"></div>
-
-            <div id="tbDock" class="tb-dock">
-              <div class="tb-dock-item"><div class="tb-dock-icon">♛</div><span class="tb-dock-label">主页</span></div>
-              <div class="tb-dock-item"><div class="tb-dock-icon">✦</div><span class="tb-dock-label">工坊</span></div>
-              <div class="tb-dock-item"><div class="tb-dock-icon">★</div><span class="tb-dock-label">收藏</span></div>
-              <div class="tb-dock-item"><div class="tb-dock-icon">⌘</div><span class="tb-dock-label">开发</span></div>
-            </div>
           </div>
 
           <!-- Smart Magnetic Snap Alignment Guide Lines -->
@@ -332,48 +350,73 @@
         <section id="paneLayout" class="insp-pane is-active" role="tabpanel" aria-labelledby="tabBtnLayout">
           <div class="panel-section">
             <div class="section-head">
-              <h2 class="section-title">布局与吸附</h2>
-              <button type="button" id="btnSnapGoldenLayout" class="btn btn-sm">一键对齐留白位</button>
+              <h2 class="section-title">四种桌面 Dock 模式</h2>
+              <span id="currentModeBadge" class="field-val">底部 Dock</span>
             </div>
-            <p class="section-hint">拖动画面中的时间、日期或搜索框时会自动吸附中线、三分线及相邻部件。按住 Alt 可暂时取消吸附。</p>
+
+            <!-- 2x2 Visual Mode Sketch Cards matching real Tabrarium extension -->
+            <div id="desktopModeCards" class="mode-cards-grid" role="radiogroup" aria-label="桌面 Dock 模式">
+              <button type="button" class="mode-sketch-card" data-mode="bottom" aria-checked="true">
+                <span class="sketch-box sketch-bottom"><i></i><b></b></span>
+                <span>底部 Dock</span>
+              </button>
+              <button type="button" class="mode-sketch-card" data-mode="side" aria-checked="false">
+                <span class="sketch-box sketch-side"><i></i><b></b></span>
+                <span>侧边 Dock</span>
+              </button>
+              <button type="button" class="mode-sketch-card" data-mode="minimal" aria-checked="false">
+                <span class="sketch-box sketch-minimal"><i></i><b></b></span>
+                <span>极简侧栏</span>
+              </button>
+              <button type="button" class="mode-sketch-card" data-mode="classic" aria-checked="false">
+                <span class="sketch-box sketch-classic"><i></i><b></b></span>
+                <span>经典常显</span>
+              </button>
+            </div>
+
+            <select id="lookDesktopSelect" hidden>
+              <option value="bottom">底部 Dock (bottom)</option>
+              <option value="side">侧边 Dock (side)</option>
+              <option value="minimal">极简侧栏 (minimal)</option>
+              <option value="classic">经典常显 (classic)</option>
+            </select>
 
             <div class="field-grid-2">
               <div class="field-row">
-                <label class="field-label" for="lookDesktopSelect">桌面模式</label>
-                <select id="lookDesktopSelect" class="select-control">
-                  <option value="minimal">极简无框 (minimal)</option>
-                  <option value="bottom">底部栏 (bottom)</option>
-                  <option value="side">侧边栏 (side)</option>
-                  <option value="classic">经典卡片 (classic)</option>
+                <label class="field-label" id="lookSideLabel" for="lookSideSelect">侧边 Dock / 留白位置</label>
+                <select id="lookSideSelect" class="select-control">
+                  <option value="left">左侧显示 (left)</option>
+                  <option value="right">右侧显示 (right)</option>
                 </select>
               </div>
               <div class="field-row">
-                <label class="field-label" for="lookSideSelect">对齐留白侧</label>
-                <select id="lookSideSelect" class="select-control">
-                  <option value="left">左侧 (left)</option>
-                  <option value="right">右侧 (right)</option>
+                <label class="field-label" for="lookPresetSelect">内置布局预设</label>
+                <select id="lookPresetSelect" class="select-control">
+                  <option value="">自定义自由坐标</option>
+                  <option value="glass">毛玻璃 (底部 Dock)</option>
+                  <option value="pixel">像素 (底部 Dock)</option>
+                  <option value="kanagawa">神奈川 (底部 Dock)</option>
+                  <option value="pencil">彩铅素描 (右侧 Dock)</option>
+                  <option value="oil">星空油画 (左侧 Dock)</option>
+                  <option value="minimal">简约 (极简侧栏)</option>
                 </select>
               </div>
             </div>
 
             <div class="field-row">
-              <label class="field-label" for="lookPresetSelect">预设模板</label>
-              <select id="lookPresetSelect" class="select-control">
-                <option value="">自定义自由坐标</option>
-                <option value="minimal">简约 (minimal)</option>
-                <option value="glass">毛玻璃 (glass)</option>
-                <option value="pixel">像素 (pixel)</option>
-                <option value="kanagawa">神奈川 (kanagawa)</option>
-                <option value="pencil">彩铅素描 (pencil)</option>
-                <option value="oil">星空油画 (oil)</option>
-              </select>
+              <span class="field-label">核心部件快速排布</span>
+              <div class="field-grid-3">
+                <button type="button" id="btnAlignCenter" class="btn btn-sm">标准居中</button>
+                <button type="button" id="btnSnapGoldenLayout" class="btn btn-sm">左留白对齐</button>
+                <button type="button" id="btnAlignRightSafe" class="btn btn-sm">右留白对齐</button>
+              </div>
             </div>
           </div>
 
           <div id="partsEditorSection" class="panel-section">
             <div class="section-head">
               <h2 class="section-title">核心部件坐标</h2>
-              <span class="field-val">x, y ∈ [0, 1]</span>
+              <span id="partsModeHint" class="field-val">可拖拽磁吸</span>
             </div>
             <div id="partsControlsContainer" style="display:flex;flex-direction:column;gap:8px;"></div>
           </div>
@@ -833,6 +876,6 @@
   <!-- Toast -->
   <div id="toastNotice" class="toast-notice" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/studio-app.js?v=512mb"></script>
+  <script type="module" src="./js/studio-app.js?v=dock4"></script>
 </body>
 </html>

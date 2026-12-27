@@ -154,6 +154,7 @@ export function calendarValues(now = new Date()) {
     weekday: now.getDay() || 7,
     time: now.toTimeString().slice(0, 5),
     today: now.toLocaleDateString("zh-CN", { weekday: "short", month: "short", day: "numeric" }),
+    todayLong: now.toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" }),
     dayPercent: Math.floor(((hour * 60 + minute) * 100) / 1440),
     yearPercent: Math.floor((elapsed * 100) / (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1))),
   };
@@ -675,3 +676,233 @@ export async function unpackTabrarium(file) {
     mediaMeta,
   };
 }
+
+/* ---------- Verbatim Tabrarium Built-in Icons & Classic Calendar Renderer ---------- */
+const svgT = (name, c = "white", s = 39) =>
+  `<text x="32" y="33" text-anchor="middle" dominant-baseline="central" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="${s}" font-weight="bold" fill="${c}">${name}</text>`;
+const svgFill = (d, c = "white") => `<path fill="${c}" d="${d}"/>`;
+const svgLine = (d, c = "white", w = 3) =>
+  `<path fill="none" stroke="${c}" stroke-linecap="round" stroke-linejoin="round" stroke-width="${w}" d="${d}"/>`;
+const svgCirc = (x, y, r, c = "white") => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+
+export const OFFICIAL_SITES = [
+  {
+    name: "哔哩哔哩",
+    bg: "#fb7299",
+    svg: svgLine("M23 13l7 7m11-7-7 7M18 20h28q6 0 6 6v18q0 6-6 6H18q-6 0-6-6V26q0-6 6-6M23 31v6m18-6v6", "white", 4),
+  },
+  {
+    name: "抖音",
+    bg: "#111116",
+    svg: ["#25f4ee", "#fe2c55", "white"]
+      .map(
+        (c, i) =>
+          `<g transform="translate(${[-2, 2, 0][i]} ${[-2, 2, 0][i]})">${svgFill(
+            "M33 11h7q1 10 12 11v8q-8 0-12-5v15a13.5 13.5 0 1 1-12-14v8a6 6 0 1 0 5 6Z",
+            c
+          )}</g>`
+      )
+      .join(""),
+  },
+  {
+    name: "YouTube",
+    bg: "#ffffff",
+    svg: `<rect x="8" y="15" rx="9" width="48" height="34" fill="#ff0026"/>${svgFill("M28 24l14 8-14 8Z")}`,
+  },
+  {
+    name: "爱奇艺",
+    bg: "#08c25c",
+    svg: `<rect x="9" y="17" width="46" height="30" rx="8" stroke="white" fill="none" stroke-width="2.5"/>${svgT("iQIYI", "white", 17)}`,
+  },
+  {
+    name: "腾讯视频",
+    bg: "#ffffff",
+    svg:
+      svgFill("M14 12Q18 6 26 10L55 27Q61 32 55 38L25 55Q13 61 12 49Q8 31 14 12", "#18a8fe") +
+      svgFill("M20 14Q23 10 31 15L53 28Q57 32 52 36L29 50Q18 55 18 46Z", "#24d98f") +
+      svgFill("M25 21Q26 17 31 21L47 30Q50 32 46 35L29 45Q25 47 25 43Z", "#ffb22b") +
+      svgFill("M28 25l12 7-12 8Z"),
+  },
+  {
+    name: "Netflix",
+    bg: "#0a0a0a",
+    svg: svgFill("M19 11h9v41l-9 1zm17 0h9v42l-9-1z", "#af0715") + svgFill("M19 11h9l17 42-9-1Z", "#f61220"),
+  },
+  {
+    name: "GitHub",
+    bg: "#191c24",
+    svg: `<g transform="translate(9 9) scale(1.92)">${svgFill(
+      "M12 .7a11.5 11.5 0 00-3.64 22.42c.58.1.79-.25.79-.55v-2.15c-3.22.7-3.9-1.37-3.9-1.37-.52-1.34-1.29-1.69-1.29-1.69-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.74-1.55-2.57-.29-5.27-1.29-5.27-5.72 0-1.26.45-2.3 1.19-3.11-.12-.29-.52-1.47.11-3.06 0 0 .98-.31 3.17 1.19a10.9 10.9 0 015.78 0c2.2-1.5 3.18-1.19 3.18-1.19.63 1.59.23 2.77.11 3.06.74.81 1.19 1.85 1.19 3.11 0 4.45-2.71 5.42-5.28 5.71.41.36.78 1.06.78 2.14v3.18c0 .31.21.66.8.55A11.5 11.5 0 0012 .7Z"
+    )}</g>`,
+  },
+  {
+    name: "DeepL",
+    bg: "#102b48",
+    svg:
+      svgLine("M40 20L22 30l18 11M32 9l21 12v23L32 56 10 44V21Z", "white", 2.2) +
+      svgCirc(40, 20, 4) +
+      svgCirc(22, 30, 4) +
+      svgCirc(40, 41, 4),
+  },
+  { name: "淘宝", bg: "#ff5811", svg: svgT("淘") },
+  { name: "京东", bg: "#ed202d", svg: svgT("JD", "white", 30) },
+  {
+    name: "新浪微博",
+    bg: "#ffffff",
+    svg:
+      svgFill("M9 39Q8 28 24 18Q34 13 32 24Q49 18 44 31Q59 35 48 46Q37 57 19 51Q9 48 9 39", "#ef3337") +
+      `<ellipse cx="29" cy="39" rx="15" ry="10" transform="rotate(-12 29 39)" fill="white"/>` +
+      svgCirc(29, 39, 7, "#222") +
+      svgCirc(27, 40, 2.7) +
+      svgLine("M40 12q14 0 14 14m-13-7q6 0 6 6", "#ff9c18", 4),
+  },
+  {
+    name: "Z-Library",
+    bg: "#2782bc",
+    svg: svgLine("M12 16q10-2 20 4 9-6 20-4v32q-10-2-20 4-10-6-20-4Z", "white", 2.5) + svgT("Z", "white", 26),
+  },
+  {
+    name: "Notion",
+    bg: "#ffffff",
+    svg:
+      svgLine("M10 12l34-3 10 7v36L20 55 10 45ZM10 12l10 8 34-4M20 20v35", "#161619", 3) +
+      `<text x="25" y="45" font-family="Georgia,serif" font-size="29" font-weight="bold" fill="#161619">N</text>`,
+  },
+  {
+    name: "Gmail",
+    bg: "#ffffff",
+    svg:
+      svgLine("M13 46V19l19 14 19-14v27", "#db4437", 8) +
+      svgLine("M13 46V27", "#4285f4", 8) +
+      svgLine("M51 46V27", "#34a853", 8) +
+      svgLine("M51 26v-7", "#fbbc04", 8),
+  },
+  {
+    name: "Google Drive",
+    bg: "#ffffff",
+    svg:
+      svgFill("M7 43L25 11h14L21 43Z", "#06ac62") +
+      svgFill("M25 11h14l18 32H43Z", "#ffbd00") +
+      svgFill("M7 43h50l-7 11H14Z", "#4285f4") +
+      svgFill("M25 11h14l-7 12Z", "#0a8051") +
+      svgFill("M7 43h14l-7 11Z", "#1967d2") +
+      svgFill("M43 43h14l-7 11Z", "#e94335"),
+  },
+  {
+    name: "Google 地图",
+    bg: "#ffffff",
+    svg:
+      svgFill("M32 57Q29 49 19 37a18 18 0 1 1 26 0Q35 49 32 57", "#34a853") +
+      svgFill("M15 30A18 18 0 0 1 36 8L15 30", "#4285f4") +
+      svgFill("M15 30L36 8Q42 9 45 13L20 39Z", "#fbbc04") +
+      svgFill("M25 20L36 8Q42 9 45 13L34 25Z", "#ea4335") +
+      svgCirc(32, 25, 7),
+  },
+  {
+    name: "ChatGPT",
+    bg: "#109e82",
+    svg: Array.from(
+      { length: 6 },
+      (_, i) => `<g transform="rotate(${60 * i} 32 32)">${svgLine("M26 36V21a11 11 0 0 1 20-4l2 4", "white", 3.3)}</g>`
+    ).join(""),
+  },
+];
+
+export const TILES_9DOT_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${[5, 12, 19]
+  .flatMap((x) => [5, 12, 19].map((y) => `<circle cx="${x}" cy="${y}" r="2.05"/>`))
+  .join("")}</svg>`;
+
+export const HEADER_TOOL_SVGS = {
+  layout: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 9.8h17M9.8 9.8v9.7"/></svg>`,
+  zen: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg>`,
+  workshop: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5L3.5 8.2 12 12.9l8.5-4.7L12 3.5ZM3.5 12.5L12 17.2l8.5-4.7M3.5 16.6L12 21.3l8.5-4.7"/></svg>`,
+  pet: `<svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="6.2" cy="10.2" rx="1.9" ry="2.4" transform="rotate(-18 6.2 10.2)"/><ellipse cx="9.8" cy="6.8" rx="1.9" ry="2.5" transform="rotate(-7 9.8 6.8)"/><ellipse cx="14.2" cy="6.8" rx="1.9" ry="2.5" transform="rotate(7 14.2 6.8)"/><ellipse cx="17.8" cy="10.2" rx="1.9" ry="2.4" transform="rotate(18 17.8 10.2)"/><path d="M12 11.2c-2.6 0-5.1 2.2-5.1 4.6 0 1.7 1.3 2.8 3 2.8.8 0 1.5-.3 2.1-.3s1.3.3 2.1.3c1.7 0 3-1.1 3-2.8 0-2.4-2.5-4.6-5.1-4.6Z"/></svg>`,
+  wall: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.8" cy="9" r="1.5"/><path d="M4 17l5-4 3 2 4-5 5 6"/></svg>`,
+  settings: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M9.4 4.2l.8-1.9h3.6l.8 1.9 1.9.9 1.9-.3 1.8 3.1-1.1 1.8v3.6l1.1 1.8-1.8 3.1-1.9-.3-1.9.9-.8 1.9h-3.6l-.8-1.9-1.9-.9-1.9.3-1.8-3.1 1.1-1.8V9.7L3.4 7.9l1.8-3.1 1.9.3Z"/></svg>`,
+};
+
+/**
+ * Exact normalized usable layout bounds matching templates.js layoutBounds() on a 1920x1080 reference viewport!
+ */
+export function computeExtensionBounds(desktop = "bottom", side = "left") {
+  const top = 80 / 1080; // ~0.0741
+  const bottom =
+    desktop === "classic"
+      ? 325 / 1080
+      : desktop === "bottom"
+      ? 128 / 1080
+      : 22 / 1080;
+  let left = 20 / 1920;
+  let right = 20 / 1920;
+  if (desktop === "side") {
+    const rail = 108 / 1920;
+    if (side === "right") right = rail;
+    else left = rail;
+  } else if (desktop === "minimal") {
+    left = 70 / 1920;
+  }
+  return {
+    left,
+    top,
+    width: Math.max(0.1, 1 - left - right),
+    span: Math.max(0.1, 1 - top - bottom),
+  };
+}
+
+function isoWeekNumber(dateObj) {
+  const d = new Date(Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+}
+
+/**
+ * Build the exact Tabrarium Classic Monthly Calendar HTML (matching image_6.png)
+ */
+export function buildClassicCalendarHTML(now = new Date()) {
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const todayDate = now.getDate();
+
+  const firstOfMonth = new Date(year, month, 1);
+  // Monday-based offset (0 = Mon ... 6 = Sun)
+  const startOffset = (firstOfMonth.getDay() + 6) % 7;
+  const startCellDate = new Date(year, month, 1 - startOffset);
+
+  const headCells = ["KW", "一", "二", "三", "四", "五", "六", "日"]
+    .map((h, i) => `<span class="${i === 0 ? "cal-kw" : "cal-head"}">${h}</span>`)
+    .join("");
+
+  let bodyCells = "";
+  for (let row = 0; row < 6; row++) {
+    const rowMonday = new Date(startCellDate.getFullYear(), startCellDate.getMonth(), startCellDate.getDate() + row * 7);
+    const kw = String(isoWeekNumber(rowMonday)).padStart(2, "0");
+    bodyCells += `<span class="cal-kw">${kw}</span>`;
+
+    for (let col = 0; col < 7; col++) {
+      const cellDate = new Date(rowMonday.getFullYear(), rowMonday.getMonth(), rowMonday.getDate() + col);
+      const inMonth = cellDate.getMonth() === month;
+      const isToday = inMonth && cellDate.getDate() === todayDate;
+      const isWeekend = col >= 5;
+      const cls = isToday
+        ? "cal-now"
+        : !inMonth
+        ? "cal-muted"
+        : isWeekend
+        ? "cal-weekend"
+        : "cal-day";
+      bodyCells += `<span class="${cls}">${cellDate.getDate()}</span>`;
+    }
+  }
+
+  return `
+    <div class="tb-cal-top">
+      <strong class="tb-cal-title">${year}年${month + 1}月</strong>
+      <div class="tb-cal-nav"><span>‹</span><span>今天</span><span>›</span></div>
+    </div>
+    <div class="tb-cal-grid">${headCells}${bodyCells}</div>
+    <div class="tb-cal-dots"><span>‹</span><i class="on"></i><i></i><i></i><span>›</span></div>
+  `;
+}
+
