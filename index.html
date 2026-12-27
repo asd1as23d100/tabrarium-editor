@@ -3,122 +3,270 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tabrarium Theme Studio — 在线主题工坊与 TABR03 动态打包编辑器</title>
-  <meta name="description" content="专为 Tabrarium 打造的可视化主题工程工作台：支持既有 .tabrarium 无损拆包、UI 黄金留白构图与 AI 生图词生成、壁纸智能取色、浏览器端无缝循环动态壁纸合成录制，以及 100% 扩展源码级 TABR03 校验打包。" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23f2b857'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='28' fill='%2314120e'%3ETB%3C/text%3E%3C/svg%3E" />
+  <title>Tabrarium Theme Studio</title>
+  <meta name="description" content="Tabrarium 可视化主题工坊编辑器：支持新建与保存工程文件、既有 .tabrarium 拆包、磁吸对齐布局、壁纸智能取色、浏览器端无缝动态壁纸合成与 TABR03 校验打包。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='28' fill='%23ffffff'%3ETB%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <!-- Global Drag & Drop Overlay -->
   <div id="dropzoneBanner" class="dropzone-banner" aria-hidden="true">
     <div style="text-align:center;">
-      <div style="font-size:20px;font-weight:700;color:var(--accent-amber);margin-bottom:6px;">松开以导入 .tabrarium 作品包或图片 / 视频素材</div>
-      <div style="font-size:13px;color:var(--ink-secondary);">支持 TABR01 / TABR02 / TABR03 无损逆向拆包，以及 PNG · JPG · WebP · GIF · AVIF · MP4 · WebM</div>
+      <div style="font-size:18px;font-weight:700;color:var(--accent);margin-bottom:6px;">松开以导入文件</div>
+      <div style="font-size:12.5px;color:var(--ink-secondary);">支持 .tabrarium 作品包、.tabrariumproj 工程文件，或 PNG · JPG · WebP · MP4 · WebM 壁纸素材</div>
     </div>
   </div>
 
-  <!-- Top Studio Command Bar -->
-  <header class="topbar">
-    <div class="topbar-brand">
-      <div class="brand-emblem" aria-hidden="true">TB</div>
-      <div class="brand-titles">
-        <h1>Tabrarium Theme Studio</h1>
-        <span class="brand-subtitle">TABR03 可视化主题工程与动态壁纸打包台</span>
-      </div>
+  <!-- Hidden File Inputs -->
+  <input id="fileImportInput" type="file" hidden accept=".tabrarium,.tabrariumproj,.json,.png,.jpg,.jpeg,.webp,.gif,.avif,.mp4,.webm" />
+  <input id="mediaOnlyInput" type="file" hidden accept=".png,.jpg,.jpeg,.webp,.gif,.avif,.mp4,.webm" />
+  <input id="projectOpenInput" type="file" hidden accept=".tabrariumproj,.json" />
+
+  <!-- Slim Top IDE Menu Bar -->
+  <header class="menubar" role="banner">
+    <div class="menubar-left">
+      <button type="button" id="brandHomeBtn" class="brand-btn" title="返回启动页">
+        <span class="brand-mark" aria-hidden="true">TB</span>
+        <span class="brand-name">Tabrarium Studio</span>
+      </button>
+
+      <nav class="menu-nav" aria-label="主菜单栏">
+        <!-- 文件 Menu -->
+        <div class="menu-group" data-menu="file">
+          <button type="button" class="menu-trigger" aria-expanded="false">文件</button>
+          <div class="menu-dropdown" role="menu">
+            <button type="button" class="menu-item" data-action="new-blank-theme">
+              <span class="menu-item-label">新建空白主题</span>
+              <span class="menu-shortcut">Ctrl+N</span>
+            </button>
+            <button type="button" class="menu-item" data-action="new-gradient-theme">
+              <span class="menu-item-label">新建渐变壁纸主题</span>
+            </button>
+            <button type="button" class="menu-item" data-action="new-widget">
+              <span class="menu-item-label">新建独立组件</span>
+            </button>
+            <div class="menu-sep"></div>
+            <button type="button" class="menu-item" data-action="open-project">
+              <span class="menu-item-label">打开工程文件 (.tabrariumproj)</span>
+              <span class="menu-shortcut">Ctrl+O</span>
+            </button>
+            <button type="button" class="menu-item" data-action="import-file">
+              <span class="menu-item-label">导入 .tabrarium / 壁纸素材</span>
+            </button>
+            <div class="menu-sep"></div>
+            <button type="button" class="menu-item" id="menuSaveProject" data-action="save-project" disabled>
+              <span class="menu-item-label">保存工程文件</span>
+              <span class="menu-shortcut">Ctrl+S</span>
+            </button>
+            <button type="button" class="menu-item" id="menuExportPackage" data-action="export-package" disabled>
+              <span class="menu-item-label">导出成品 (.tabrarium)</span>
+              <span class="menu-shortcut">Ctrl+E</span>
+            </button>
+            <button type="button" class="menu-item" id="menuExtractMedia" data-action="extract-media" disabled>
+              <span class="menu-item-label">仅导出内嵌壁纸素材</span>
+            </button>
+            <div class="menu-sep"></div>
+            <button type="button" class="menu-item" data-action="go-home">
+              <span class="menu-item-label">返回启动页</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 视图 Menu -->
+        <div class="menu-group" data-menu="view">
+          <button type="button" class="menu-trigger" aria-expanded="false">视图</button>
+          <div class="menu-dropdown" role="menu">
+            <button type="button" class="menu-item" data-action="toggle-snap">
+              <span class="menu-item-label"><span class="menu-check" id="chkMenuSnap">✓</span>拖拽磁吸对齐</span>
+            </button>
+            <button type="button" class="menu-item" data-action="toggle-safezone">
+              <span class="menu-item-label"><span class="menu-check" id="chkMenuSafezone"></span>黄金留白辅助线</span>
+            </button>
+            <button type="button" class="menu-item" data-action="toggle-pure">
+              <span class="menu-item-label"><span class="menu-check" id="chkMenuPure"></span>纯净壁纸视图</span>
+            </button>
+            <button type="button" class="menu-item" data-action="toggle-inspector">
+              <span class="menu-item-label"><span class="menu-check" id="chkMenuInspector">✓</span>右侧属性面板</span>
+            </button>
+            <div class="menu-sep"></div>
+            <button type="button" class="menu-item" data-action="toggle-ui-theme">
+              <span class="menu-item-label"><span class="menu-check" id="chkMenuDark"></span>切换深色外观</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 示范工程 Menu -->
+        <div class="menu-group" data-menu="examples">
+          <button type="button" class="menu-trigger" aria-expanded="false">示范工程</button>
+          <div class="menu-dropdown" role="menu">
+            <div class="menu-section-tag">内置参考主题</div>
+            <button type="button" class="menu-item" data-action="load-demo" data-demo="teio">
+              <span class="menu-item-label">东海帝皇 · 飞跃 · 奇迹王冠</span>
+              <span class="menu-shortcut">印象风</span>
+            </button>
+            <button type="button" class="menu-item" data-action="load-demo" data-demo="blackhole">
+              <span class="menu-item-label">黑洞 · 潮汐 · 引力场</span>
+              <span class="menu-shortcut">参考包</span>
+            </button>
+            <button type="button" class="menu-item" data-action="load-demo" data-demo="mountain">
+              <span class="menu-item-label">暮色山岚 · 极简渐变</span>
+              <span class="menu-shortcut">纯矢量</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 帮助 Menu -->
+        <div class="menu-group" data-menu="help">
+          <button type="button" class="menu-trigger" aria-expanded="false">帮助</button>
+          <div class="menu-dropdown" role="menu">
+            <button type="button" class="menu-item" data-action="open-tutorial">
+              <span class="menu-item-label">五步快速制作教程</span>
+            </button>
+            <button type="button" class="menu-item" data-action="copy-agent-prompt">
+              <span class="menu-item-label">复制 AI 全流程制作提示词</span>
+            </button>
+            <div class="menu-sep"></div>
+            <button type="button" class="menu-item" data-action="open-protocol-tab">
+              <span class="menu-item-label">TABR03 格式规范与校验</span>
+            </button>
+          </div>
+        </div>
+      </nav>
     </div>
 
-    <div class="topbar-project">
-      <input id="workNameInput" class="work-name-input" type="text" maxlength="40" value="东海帝皇 · 飞跃 · 奇迹王冠" aria-label="作品名称" placeholder="输入作品名称 (1-40字符)…" />
-      <div class="kind-segmented" role="group" aria-label="作品类型">
+    <!-- Active Project Title & Kind (Hidden on Welcome Start View) -->
+    <div id="topbarCenter" class="menubar-center" hidden>
+      <input id="workNameInput" class="project-title-input" type="text" maxlength="40" value="未命名主题" aria-label="工程名称" placeholder="输入作品名称…" />
+      <div class="kind-chip-group" role="group" aria-label="作品类型">
         <button type="button" id="kindBtnTheme" data-kind="theme" aria-pressed="true">主题</button>
         <button type="button" id="kindBtnWall" data-kind="wall" aria-pressed="false">壁纸</button>
         <button type="button" id="kindBtnWidget" data-kind="widget" aria-pressed="false">组件</button>
       </div>
     </div>
 
-    <div class="topbar-actions">
-      <input id="fileImportInput" type="file" hidden accept=".tabrarium,.png,.jpg,.jpeg,.webp,.gif,.avif,.mp4,.webm" />
-      <button type="button" id="btnImportFile" class="btn" title="导入现有 .tabrarium 拆包编辑或载入壁纸素材">
-        导入作品 / 素材
-      </button>
-      <button type="button" id="validationStatusPill" class="status-pill is-ok" title="点击查看扩展源码级校验详情">
+    <!-- Right Quick Status & Export (Compact) -->
+    <div id="topbarRight" class="menubar-right" hidden>
+      <button type="button" id="validationStatusPill" class="status-pill is-ok" title="查看校验详情">
         <span class="status-dot"></span>
-        <span id="validationStatusText">TABR03 · 校验通过</span>
+        <span id="validationStatusText">校验通过</span>
       </button>
-      <button type="button" id="btnExportPackage" class="btn btn-primary">
-        导出 .tabrarium
-      </button>
+      <button type="button" id="btnExportPackage" class="btn btn-primary btn-sm">导出</button>
     </div>
   </header>
 
-  <!-- Two-Column Studio Workbench -->
-  <div class="workbench">
-    <!-- Center Interactive 16:9 Stage Column -->
-    <main class="stage-column">
-      <div class="stage-header-bar">
-        <nav class="workflow-breadcrumbs" aria-label="主题制作五步工作流">
-          <button type="button" class="wf-step-chip is-active" data-goto-tab="layout">
-            <span class="wf-step-num">01</span>构图与黄金留白
-          </button>
-          <button type="button" class="wf-step-chip" data-goto-tab="media">
-            <span class="wf-step-num">02</span>壁纸与动态合成
-          </button>
-          <button type="button" class="wf-step-chip" data-goto-tab="skin">
-            <span class="wf-step-num">03</span>印象皮肤与取色
-          </button>
-          <button type="button" class="wf-step-chip" data-goto-tab="widgets">
-            <span class="wf-step-num">04</span>工坊动态组件
-          </button>
-          <button type="button" class="wf-step-chip" data-goto-tab="protocol">
-            <span class="wf-step-num">05</span>协议透视与导出
-          </button>
-        </nav>
-
-        <div class="preset-bar">
-          <label for="demoPresetSelect" style="font-size:12px;color:var(--ink-muted);">示范工程：</label>
-          <select id="demoPresetSelect" class="select-control">
-            <option value="teio">东海帝皇 · 飞跃 · 奇迹王冠 (角色印象风)</option>
-            <option value="blackhole">黑洞 · 潮汐 · 引力场 (经典参考包)</option>
-            <option value="mountain">暮色山岚 · 极简渐变 (内置程序化壁纸)</option>
-          </select>
+  <!-- ==================== WELCOME / BLANK START VIEW (TIA / Antigravity style) ==================== -->
+  <section id="welcomeView" class="welcome-view" aria-label="启动页">
+    <div class="welcome-card">
+      <div class="welcome-hero">
+        <div class="welcome-logo-row">
+          <div class="welcome-logo" aria-hidden="true">TB</div>
+          <h1>Tabrarium Theme Studio</h1>
         </div>
+        <p>新建空白主题、打开本地工程，或拖入任意 .tabrarium 文件开始可视化编辑。</p>
       </div>
 
-      <!-- 16:9 Live Tabrarium Simulation Viewport -->
+      <div class="welcome-actions-grid">
+        <button type="button" id="welcomeNewBlank" class="welcome-action-card">
+          <div class="welcome-action-icon">＋</div>
+          <strong>新建空白主题</strong>
+          <span>从纯净画布开始，自主上传壁纸并自由拖拽对齐部件。</span>
+        </button>
+
+        <button type="button" id="welcomeOpenFile" class="welcome-action-card">
+          <div class="welcome-action-icon">↗</div>
+          <strong>打开 / 导入文件</strong>
+          <span>支持 .tabrarium 成品包无损拆包、.tabrariumproj 工程或图片视频。</span>
+        </button>
+
+        <button type="button" id="welcomeOpenGradient" class="welcome-action-card">
+          <div class="welcome-action-icon">◐</div>
+          <strong>新建渐变主题</strong>
+          <span>无需准备图片，内置程序化远山与流光矢量壁纸。</span>
+        </button>
+      </div>
+
+      <div class="welcome-bottom-row">
+        <div>
+          <h2 class="welcome-section-title">示范工程（快速参考）</h2>
+          <div class="welcome-list">
+            <button type="button" class="welcome-list-btn" data-welcome-demo="teio">
+              <strong>东海帝皇 · 飞跃 · 奇迹王冠</strong>
+              <small>角色印象风</small>
+            </button>
+            <button type="button" class="welcome-list-btn" data-welcome-demo="blackhole">
+              <strong>黑洞 · 潮汐 · 引力场</strong>
+              <small>经典参考包</small>
+            </button>
+            <button type="button" class="welcome-list-btn" data-welcome-demo="mountain">
+              <strong>暮色山岚 · 极简渐变</strong>
+              <small>纯矢量渐变</small>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <h2 class="welcome-section-title">最近与指南</h2>
+          <div id="welcomeRecentList" class="welcome-list">
+            <button type="button" id="welcomeTutorialBtn" class="welcome-list-btn">
+              <strong>五步主题制作入门教程</strong>
+              <small>查看说明</small>
+            </button>
+            <button type="button" id="welcomePromptBtn" class="welcome-list-btn">
+              <strong>复制 AI 全流程制作提示词</strong>
+              <small>含枚举锁</small>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ACTIVE EDITOR WORKBENCH ==================== -->
+  <div id="editorWorkbench" class="workbench" hidden>
+    <!-- Center Canvas Column -->
+    <main class="stage-column">
       <div class="stage-viewport-wrap">
-        <div id="tbStage" class="tb-stage" aria-label="Tabrarium 16:9 实时交互桌面画布">
+        <div id="tbStage" class="tb-stage" aria-label="16:9 实时桌面画布">
           <!-- Wallpaper Layer -->
           <div id="tbMediaLayer" class="tb-media-layer">
             <canvas id="tbPaintCanvas" hidden></canvas>
-            <img id="tbWallImg" alt="当前主题壁纸预览" hidden />
+            <img id="tbWallImg" alt="壁纸预览" hidden />
             <video id="tbWallVideo" muted loop playsinline hidden></video>
           </div>
 
-          <!-- Real-time 60fps Seamless Particle & Bloom Compositor Canvas -->
+          <!-- Seamless Dynamic Particle & Bloom Compositor -->
           <canvas id="tbFxCanvas" class="tb-fx-canvas"></canvas>
 
-          <!-- Golden Negative-Space Safe Zone Helper Overlay -->
-          <div id="tbSafezoneOverlay" class="tb-safezone-overlay">
-            <div id="safezoneHudBox" class="safezone-box" data-side="left">
-              <span id="safezoneHudTag" class="safezone-tag">UI 黄金留白区 · 保持低频深色以承载时钟与搜索框</span>
-            </div>
-            <div id="safezoneFocalBox" class="safezone-focal" data-side="left">
-              <span class="safezone-tag">主视觉重心区 · 放置角色主体、高光与动态粒子流</span>
+          <!-- Blank Canvas Empty-Wallpaper Prompt -->
+          <div id="tbBlankPrompt" class="tb-blank-prompt" hidden>
+            <p>当前画布尚无壁纸，拖入图片/视频或点击下方按钮导入</p>
+            <div style="display:flex;gap:8px;">
+              <button type="button" id="btnBlankUploadMedia" class="btn btn-primary btn-sm">选择壁纸图片 / 视频</button>
+              <button type="button" id="btnBlankUseGradient" class="btn btn-sm">改用程序化渐变</button>
             </div>
           </div>
 
-          <!-- Tabrarium HUD & Widgets Layer -->
+          <!-- Golden Negative-Space Overlay -->
+          <div id="tbSafezoneOverlay" class="tb-safezone-overlay">
+            <div id="safezoneHudBox" class="safezone-box" data-side="left">
+              <span class="safezone-tag">UI 留白区</span>
+            </div>
+            <div id="safezoneFocalBox" class="safezone-focal" data-side="left">
+              <span class="safezone-tag">主视觉区</span>
+            </div>
+          </div>
+
+          <!-- Tabrarium HUD Layer -->
           <div id="tbHudLayer" class="tb-hud-layer" data-search="halo" data-button="ring" data-dock="float" data-material="frost" data-desktop="minimal" data-side="left">
-            <!-- Core Parts (Draggable when custom layout active) -->
-            <div id="partTime" class="tb-part" data-part-id="time" title="拖拽调整时间位置">
+            <div id="partTime" class="tb-part" data-part-id="time" title="拖拽移动（支持磁吸对齐，按住 Alt 可自由微调）">
               <div id="partTimeContent" class="tb-time">15:40</div>
             </div>
 
-            <div id="partToday" class="tb-part" data-part-id="today" title="拖拽调整日期位置">
+            <div id="partToday" class="tb-part" data-part-id="today" title="拖拽移动（支持磁吸对齐，按住 Alt 可自由微调）">
               <div id="partTodayContent" class="tb-today">12月27日 周日</div>
             </div>
 
-            <div id="partSearch" class="tb-part" data-part-id="search" title="拖拽调整搜索框位置">
+            <div id="partSearch" class="tb-part" data-part-id="search" title="拖拽移动（支持磁吸对齐，按住 Alt 可自由微调）">
               <div class="tb-search-box">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="opacity:0.85;flex-shrink:0;">
                   <circle cx="11" cy="11" r="7"></circle>
@@ -129,99 +277,69 @@
               </div>
             </div>
 
-            <!-- Corner Tools -->
             <div id="tbCornerTools" class="tb-tools">
-              <div class="tb-tool-btn" title="工坊入口示意">✦</div>
-              <div class="tb-tool-btn" title="壁纸库入口示意">◐</div>
-              <div class="tb-tool-btn" title="设置入口示意">⚙</div>
+              <div class="tb-tool-btn">✦</div>
+              <div class="tb-tool-btn">◐</div>
+              <div class="tb-tool-btn">⚙</div>
             </div>
 
-            <!-- Declarative Workshop Widgets Layer (items[0..5]) -->
             <div id="tbWidgetsContainer"></div>
 
-            <!-- Dock -->
             <div id="tbDock" class="tb-dock">
-              <div class="tb-dock-item">
-                <div class="tb-dock-icon">♛</div>
-                <span class="tb-dock-label">主页</span>
-              </div>
-              <div class="tb-dock-item">
-                <div class="tb-dock-icon">✦</div>
-                <span class="tb-dock-label">工坊</span>
-              </div>
-              <div class="tb-dock-item">
-                <div class="tb-dock-icon">★</div>
-                <span class="tb-dock-label">收藏</span>
-              </div>
-              <div class="tb-dock-item">
-                <div class="tb-dock-icon">⌘</div>
-                <span class="tb-dock-label">开发</span>
-              </div>
+              <div class="tb-dock-item"><div class="tb-dock-icon">♛</div><span class="tb-dock-label">主页</span></div>
+              <div class="tb-dock-item"><div class="tb-dock-icon">✦</div><span class="tb-dock-label">工坊</span></div>
+              <div class="tb-dock-item"><div class="tb-dock-icon">★</div><span class="tb-dock-label">收藏</span></div>
+              <div class="tb-dock-item"><div class="tb-dock-icon">⌘</div><span class="tb-dock-label">开发</span></div>
             </div>
           </div>
+
+          <!-- Smart Magnetic Snap Alignment Guide Lines -->
+          <div id="tbSnapGuides" class="tb-snap-guides" aria-hidden="true"></div>
         </div>
       </div>
 
-      <!-- Stage Bottom Telemetry & Helper Toggles -->
-      <div class="stage-footer-bar">
-        <div class="stage-toggles">
-          <button type="button" id="btnToggleSafezone" class="toggle-chip" aria-pressed="false">
-            黄金留白热区辅助线
-          </button>
-          <button type="button" id="btnTogglePureWall" class="toggle-chip" aria-pressed="false">
-            纯净壁纸视图
-          </button>
-          <button type="button" id="btnAutoExtractStage" class="btn btn-sm">
-            从当前画面智能取色
-          </button>
+      <!-- Slim Stage Status Bar -->
+      <footer class="stage-statusbar">
+        <div class="statusbar-group">
+          <button type="button" id="btnToggleSnap" class="bar-toggle" aria-pressed="true" title="拖拽部件时自动吸附中线、留白锚点与相邻部件">磁吸对齐</button>
+          <button type="button" id="btnToggleSafezone" class="bar-toggle" aria-pressed="false">留白参考线</button>
+          <button type="button" id="btnTogglePureWall" class="bar-toggle" aria-pressed="false">纯净壁纸</button>
+          <button type="button" id="btnAutoExtractStage" class="bar-toggle">智能取色</button>
         </div>
 
-        <div class="telemetry-readout">
-          <span id="telemetryMedia" class="telemetry-badge">素材: 1600×900 · WebP</span>
-          <span id="telemetryContrast" class="telemetry-badge">文本对比度: 15.4:1 (AAA)</span>
-          <span id="telemetrySize" class="telemetry-badge">预计包体: 0.14 / 96 MB</span>
+        <div class="statusbar-group">
+          <span id="telemetryMedia" class="telemetry-item">无素材</span>
+          <span class="telemetry-divider"></span>
+          <span id="telemetryContrast" class="telemetry-item">对比度 —</span>
+          <span class="telemetry-divider"></span>
+          <span id="telemetrySize" class="telemetry-item">0.00 / 96 MB</span>
         </div>
-      </div>
+      </footer>
     </main>
 
-    <!-- Right Tabbed Inspector Column -->
-    <aside class="inspector-column" aria-label="主题参数检查器">
+    <!-- Clean Right Inspector Column -->
+    <aside id="inspectorColumn" class="inspector-column" aria-label="属性检查器">
       <div class="inspector-tabs" role="tablist">
-        <button type="button" class="insp-tab" role="tab" id="tabBtnLayout" data-tab="layout" aria-selected="true">
-          <span>① 构图</span>
-          <span class="insp-tab-sub">留白与AI</span>
-        </button>
-        <button type="button" class="insp-tab" role="tab" id="tabBtnMedia" data-tab="media" aria-selected="false">
-          <span>② 壁纸</span>
-          <span class="insp-tab-sub">动态合成</span>
-        </button>
-        <button type="button" class="insp-tab" role="tab" id="tabBtnSkin" data-tab="skin" aria-selected="false">
-          <span>③ 皮肤</span>
-          <span class="insp-tab-sub">色彩材质</span>
-        </button>
-        <button type="button" class="insp-tab" role="tab" id="tabBtnWidgets" data-tab="widgets" aria-selected="false">
-          <span>④ 组件</span>
-          <span class="insp-tab-sub">动态卡片</span>
-        </button>
-        <button type="button" class="insp-tab" role="tab" id="tabBtnProtocol" data-tab="protocol" aria-selected="false">
-          <span>⑤ 协议</span>
-          <span class="insp-tab-sub">校验导出</span>
-        </button>
+        <button type="button" class="insp-tab" role="tab" id="tabBtnLayout" data-tab="layout" aria-selected="true">构图</button>
+        <button type="button" class="insp-tab" role="tab" id="tabBtnMedia" data-tab="media" aria-selected="false">壁纸</button>
+        <button type="button" class="insp-tab" role="tab" id="tabBtnSkin" data-tab="skin" aria-selected="false">皮肤</button>
+        <button type="button" class="insp-tab" role="tab" id="tabBtnWidgets" data-tab="widgets" aria-selected="false">组件</button>
+        <button type="button" class="insp-tab" role="tab" id="tabBtnProtocol" data-tab="protocol" aria-selected="false">导出</button>
       </div>
 
       <div class="inspector-body">
-        <!-- ==================== TAB 1: LAYOUT & AI PROMPT ==================== -->
+        <!-- TAB 1: LAYOUT -->
         <section id="paneLayout" class="insp-pane is-active" role="tabpanel" aria-labelledby="tabBtnLayout">
           <div class="panel-section">
             <div class="section-head">
-              <h2 class="section-title">桌面结构与黄金留白对齐</h2>
+              <h2 class="section-title">布局与吸附</h2>
               <button type="button" id="btnSnapGoldenLayout" class="btn btn-sm">一键对齐留白位</button>
             </div>
-            <p class="section-hint">可直接用鼠标在左侧 16:9 画布上拖拽时间、日期与搜索框。极简模式下建议将部件置于单侧低频负空间内。</p>
+            <p class="section-hint">拖动画面中的时间、日期或搜索框时会自动吸附中线、三分线及相邻部件。按住 Alt 可暂时取消吸附。</p>
 
             <div class="field-grid-2">
               <div class="field-row">
-                <label class="field-label" for="lookDesktopSelect">桌面模式 (desktop)</label>
+                <label class="field-label" for="lookDesktopSelect">桌面模式</label>
                 <select id="lookDesktopSelect" class="select-control">
                   <option value="minimal">极简无框 (minimal)</option>
                   <option value="bottom">底部栏 (bottom)</option>
@@ -230,141 +348,135 @@
                 </select>
               </div>
               <div class="field-row">
-                <label class="field-label" for="lookSideSelect">留白与对齐侧 (side)</label>
+                <label class="field-label" for="lookSideSelect">对齐留白侧</label>
                 <select id="lookSideSelect" class="select-control">
-                  <option value="left">左侧留白 / 右侧主视觉 (left)</option>
-                  <option value="right">右侧留白 / 左侧主视觉 (right)</option>
+                  <option value="left">左侧 (left)</option>
+                  <option value="right">右侧 (right)</option>
                 </select>
               </div>
             </div>
 
             <div class="field-row">
-              <label class="field-label" for="lookPresetSelect">布局模板 (preset)</label>
+              <label class="field-label" for="lookPresetSelect">预设模板</label>
               <select id="lookPresetSelect" class="select-control">
-                <option value="">自定义自由坐标 (preset: "")</option>
-                <option value="minimal">内置：简约 (需 minimal 模式)</option>
-                <option value="glass">内置：毛玻璃 (需 bottom 模式)</option>
-                <option value="pixel">内置：像素 (需 bottom 模式)</option>
-                <option value="kanagawa">内置：神奈川 (需 bottom 模式)</option>
-                <option value="pencil">内置：彩铅素描 (需 side 模式)</option>
-                <option value="oil">内置：星空油画 (需 side 模式)</option>
+                <option value="">自定义自由坐标</option>
+                <option value="minimal">简约 (minimal)</option>
+                <option value="glass">毛玻璃 (glass)</option>
+                <option value="pixel">像素 (pixel)</option>
+                <option value="kanagawa">神奈川 (kanagawa)</option>
+                <option value="pencil">彩铅素描 (pencil)</option>
+                <option value="oil">星空油画 (oil)</option>
               </select>
             </div>
           </div>
 
           <div id="partsEditorSection" class="panel-section">
             <div class="section-head">
-              <h2 class="section-title">三大核心部件坐标 (look.parts)</h2>
+              <h2 class="section-title">核心部件坐标</h2>
               <span class="field-val">x, y ∈ [0, 1]</span>
             </div>
-            <div id="partsControlsContainer" style="display:flex;flex-direction:column;gap:10px;"></div>
+            <div id="partsControlsContainer" style="display:flex;flex-direction:column;gap:8px;"></div>
           </div>
 
           <div class="panel-section">
-            <div class="section-head">
-              <h2 class="section-title">桌面显示开关 (字符串 "1" / "0")</h2>
-            </div>
+            <div class="section-head"><h2 class="section-title">显示开关</h2></div>
             <div class="switch-grid">
-              <label class="switch-item"><span>显示时钟 (showClock)</span><input type="checkbox" id="flagShowClock" checked /></label>
-              <label class="switch-item"><span>显示日期 (showDate)</span><input type="checkbox" id="flagShowDate" checked /></label>
-              <label class="switch-item"><span>显示搜索 (showQuery)</span><input type="checkbox" id="flagShowQuery" checked /></label>
-              <label class="switch-item"><span>隐藏 Dock (hideDock)</span><input type="checkbox" id="flagHideDock" /></label>
-              <label class="switch-item"><span>显示毛玻璃 (showGlass)</span><input type="checkbox" id="flagShowGlass" checked /></label>
-              <label class="switch-item"><span>显示图标名 (showNames)</span><input type="checkbox" id="flagShowNames" checked /></label>
-              <label class="switch-item"><span>显示指引 (showGuide)</span><input type="checkbox" id="flagShowGuide" checked /></label>
+              <label class="switch-item"><span>显示时钟</span><input type="checkbox" id="flagShowClock" checked /></label>
+              <label class="switch-item"><span>显示日期</span><input type="checkbox" id="flagShowDate" checked /></label>
+              <label class="switch-item"><span>显示搜索</span><input type="checkbox" id="flagShowQuery" checked /></label>
+              <label class="switch-item"><span>隐藏 Dock</span><input type="checkbox" id="flagHideDock" /></label>
+              <label class="switch-item"><span>毛玻璃效果</span><input type="checkbox" id="flagShowGlass" checked /></label>
+              <label class="switch-item"><span>图标名称</span><input type="checkbox" id="flagShowNames" checked /></label>
+              <label class="switch-item"><span>指引提示</span><input type="checkbox" id="flagShowGuide" checked /></label>
             </div>
           </div>
 
           <div class="panel-section">
-            <div class="section-head">
-              <h2 class="section-title">AI 黄金留白壁纸 & 全流程提示词生成器</h2>
-            </div>
-            <p class="section-hint">输入角色或美学主题，自动生成包含「左/右负空间留白指令、禁文字水印」的 16:9 英文绘图提示词，或复制全自动 AI Agent 制作指令。</p>
+            <div class="section-head"><h2 class="section-title">AI 留白壁纸提示词</h2></div>
             <div class="field-row">
-              <label class="field-label" for="aiSubjectInput">角色 / 场景主题描述</label>
-              <input id="aiSubjectInput" class="input-control" type="text" value="Uma Musume Tokai Teio leaping across a twilight turf racecourse with white feathers and golden crown constellation" placeholder="例如：赛马娘 米浴 · 蓝蔷薇破晓赛场…" />
+              <label class="field-label" for="aiSubjectInput">角色 / 场景描述</label>
+              <input id="aiSubjectInput" class="input-control" type="text" placeholder="例如：赛马娘 米浴 · 蓝蔷薇破晓赛场" />
             </div>
             <div class="field-grid-2">
               <div class="field-row">
                 <label class="field-label" for="aiStyleSelect">美术风格</label>
                 <select id="aiStyleSelect" class="select-control">
-                  <option value="anime_film">剧场版动画主视觉</option>
-                  <option value="cosmic_cinema">深空天体电影质感</option>
+                  <option value="anime_film">剧场版动画</option>
+                  <option value="cosmic_cinema">深空电影质感</option>
                   <option value="cyber_neon">赛博都市光影</option>
                   <option value="ink_wash">东方岩彩水墨</option>
-                  <option value="oil_impasto">厚涂印象派油画</option>
+                  <option value="oil_impasto">印象派油画</option>
                 </select>
               </div>
               <div class="field-row">
-                <label class="field-label" for="aiMoodSelect">光影与底色氛围</label>
+                <label class="field-label" for="aiMoodSelect">氛围基调</label>
                 <select id="aiMoodSelect" class="select-control">
-                  <option value="twilight_royal">暮光皇室钴蓝 + 王冠金</option>
-                  <option value="obsidian_gold">深空曜石黑 + 琥珀金</option>
-                  <option value="sakura_dawn">破晓群青 + 樱花柔粉</option>
-                  <option value="emerald_night">静谧夜林 + 翠绿萤火</option>
+                  <option value="twilight_royal">暮光钴蓝+金</option>
+                  <option value="obsidian_gold">深空曜石+金</option>
+                  <option value="sakura_dawn">破晓群青+粉</option>
+                  <option value="emerald_night">静谧夜林+绿</option>
                 </select>
               </div>
             </div>
-            <textarea id="aiPromptOutput" class="code-output" readonly aria-label="生成的 AI 提示词"></textarea>
+            <textarea id="aiPromptOutput" class="code-output" readonly aria-label="AI 提示词"></textarea>
             <div class="field-grid-2">
-              <button type="button" id="btnCopyImagePrompt" class="btn btn-sm">复制 16:9 生图提示词</button>
-              <button type="button" id="btnCopyAgentPrompt" class="btn btn-sm">复制 AI 全流程打包提示词</button>
+              <button type="button" id="btnCopyImagePrompt" class="btn btn-sm">复制生图词</button>
+              <button type="button" id="btnCopyAgentPrompt" class="btn btn-sm">复制全流程词</button>
             </div>
           </div>
         </section>
 
-        <!-- ==================== TAB 2: WALLPAPER & DYNAMIC FX ==================== -->
+        <!-- TAB 2: WALLPAPER & DYNAMIC FX -->
         <section id="paneMedia" class="insp-pane" role="tabpanel" aria-labelledby="tabBtnMedia">
           <div class="panel-section">
             <div class="section-head">
-              <h2 class="section-title">壁纸来源与画面滤镜 (wall)</h2>
-              <button type="button" id="btnUploadMediaPane" class="btn btn-sm">更换图片 / 视频</button>
+              <h2 class="section-title">壁纸来源</h2>
+              <button type="button" id="btnUploadMediaPane" class="btn btn-sm">选择文件</button>
             </div>
 
             <div class="field-grid-2">
               <div class="field-row">
-                <label class="field-label" for="wallSourceSelect">壁纸模式 (source)</label>
+                <label class="field-label" for="wallSourceSelect">模式</label>
                 <select id="wallSourceSelect" class="select-control">
-                  <option value="file">内嵌媒体文件 (file)</option>
-                  <option value="paint">程序化艺术渐变 (paint)</option>
+                  <option value="file">内嵌图片 / 视频</option>
+                  <option value="paint">程序化渐变</option>
                 </select>
               </div>
               <div class="field-row">
-                <label class="field-label" for="wallFitSelect">裁切适应 (fit)</label>
+                <label class="field-label" for="wallFitSelect">裁切方式</label>
                 <select id="wallFitSelect" class="select-control">
-                  <option value="cover">铺满裁切 (cover)</option>
-                  <option value="contain">完整包含 (contain)</option>
-                  <option value="top">顶部对齐 (top)</option>
-                  <option value="bottom">底部对齐 (bottom)</option>
+                  <option value="cover">铺满 (cover)</option>
+                  <option value="contain">完整 (contain)</option>
+                  <option value="top">顶对齐 (top)</option>
+                  <option value="bottom">底对齐 (bottom)</option>
                 </select>
               </div>
             </div>
 
-            <!-- Procedural Paint Controls (shown when wall.source === 'paint') -->
-            <div id="paintWallControls" hidden style="display:none;flex-direction:column;gap:10px;padding:10px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--line-subtle);">
+            <div id="paintWallControls" hidden style="display:none;flex-direction:column;gap:8px;padding:9px;border-radius:8px;background:var(--bg-subtle);border:1px solid var(--border-subtle);">
               <div class="field-grid-2">
                 <div class="field-row">
-                  <span class="field-label">渐变主色 A</span>
+                  <span class="field-label">渐变色 A</span>
                   <div class="color-field">
-                    <input type="color" id="paintColorAPicker" value="#16294a" />
-                    <input type="text" id="paintColorAText" value="#16294a" maxlength="7" />
+                    <input type="color" id="paintColorAPicker" value="#1e3c59" />
+                    <input type="text" id="paintColorAText" value="#1e3c59" maxlength="7" />
                   </div>
                 </div>
                 <div class="field-row">
-                  <span class="field-label">渐变辅色 B</span>
+                  <span class="field-label">渐变色 B</span>
                   <div class="color-field">
-                    <input type="color" id="paintColorBPicker" value="#e8b278" />
-                    <input type="text" id="paintColorBText" value="#e8b278" maxlength="7" />
+                    <input type="color" id="paintColorBPicker" value="#e8b088" />
+                    <input type="text" id="paintColorBText" value="#e8b088" maxlength="7" />
                   </div>
                 </div>
               </div>
               <div class="field-grid-2">
                 <div class="field-row">
-                  <label class="field-label" for="paintPatternSelect">纹理构图 (pattern)</label>
+                  <label class="field-label" for="paintPatternSelect">纹理</label>
                   <select id="paintPatternSelect" class="select-control">
-                    <option value="hills">层峦远山 (hills)</option>
-                    <option value="glow">流光丝线 (glow)</option>
-                    <option value="plain">纯粹渐变 (plain)</option>
+                    <option value="hills">层峦远山</option>
+                    <option value="glow">流光丝线</option>
+                    <option value="plain">纯粹渐变</option>
                   </select>
                 </div>
                 <div class="field-row">
@@ -376,21 +488,21 @@
 
             <div class="field-grid-2">
               <div class="field-row">
-                <label class="field-label" for="wallBrightRange"><span>亮度 (bright)</span><span id="wallBrightVal" class="field-val">100%</span></label>
+                <label class="field-label" for="wallBrightRange"><span>亮度</span><span id="wallBrightVal" class="field-val">100%</span></label>
                 <input type="range" id="wallBrightRange" min="35" max="120" value="100" />
               </div>
               <div class="field-row">
-                <label class="field-label" for="wallBlurRange"><span>背景模糊 (blur)</span><span id="wallBlurVal" class="field-val">0 px</span></label>
+                <label class="field-label" for="wallBlurRange"><span>模糊</span><span id="wallBlurVal" class="field-val">0 px</span></label>
                 <input type="range" id="wallBlurRange" min="0" max="16" value="0" />
               </div>
             </div>
 
             <div class="field-row">
-              <label class="field-label" for="wallSpeedSelect">视频播放倍速 (speed 字符串枚举)</label>
+              <label class="field-label" for="wallSpeedSelect">视频倍速</label>
               <select id="wallSpeedSelect" class="select-control">
-                <option value="0.5">0.5 × (慢速静谧)</option>
+                <option value="0.5">0.5 ×</option>
                 <option value="0.75">0.75 ×</option>
-                <option value="1" selected>1 × (标准原速)</option>
+                <option value="1" selected>1 ×</option>
                 <option value="1.25">1.25 ×</option>
                 <option value="1.5">1.5 ×</option>
                 <option value="2">2 ×</option>
@@ -398,260 +510,236 @@
             </div>
           </div>
 
-          <!-- In-Browser Dynamic Wallpaper FX Synthesizer -->
           <div class="panel-section">
-            <div class="section-head">
-              <h2 class="section-title">浏览器端无缝循环动态壁纸合成器</h2>
-            </div>
-            <p class="section-hint">无需安装本地视频软件：为任意静态插画实时叠加整数倍频无缝循环（首尾零跳帧）的粒子流、飞羽/花瓣、呼吸辉光与镜头微动，并在浏览器内直接烘培为动态视频壁纸封入 `.tabrarium`。</p>
+            <div class="section-head"><h2 class="section-title">无缝动态特效合成器</h2></div>
+            <p class="section-hint">在浏览器内为静态壁纸叠加整数倍频无缝循环的粒子与微光，可直接烘培成动态视频壁纸。</p>
 
             <div class="field-row">
-              <label class="field-label" for="fxPresetSelect">动态意象预设</label>
+              <label class="field-label" for="fxPresetSelect">特效预设</label>
               <select id="fxPresetSelect" class="select-control">
-                <option value="feathers_gold">飞羽与王冠星火（东海帝皇印象）</option>
-                <option value="sakura_breeze">樱吹雪与春风花瓣（学园和风印象）</option>
-                <option value="cosmic_accretion">深空星尘与引力潮汐（黑洞吸积盘印象）</option>
-                <option value="firefly_forest">夏夜萤火与林间浮尘（绿茵微光印象）</option>
-                <option value="cyber_rain">霓虹雨幕与赛博流光（都市夜景印象）</option>
-                <option value="none">关闭动态合成（保持原始静态/视频）</option>
+                <option value="none">关闭特效（原始素材）</option>
+                <option value="feathers_gold">飞羽与王冠星火</option>
+                <option value="sakura_breeze">樱吹雪花瓣</option>
+                <option value="cosmic_accretion">深空引力星尘</option>
+                <option value="firefly_forest">夏夜萤火微光</option>
+                <option value="cyber_rain">霓虹雨幕流光</option>
               </select>
             </div>
 
             <div class="field-grid-2">
               <div class="field-row">
-                <label class="field-label" for="fxCountRange"><span>粒子密度</span><span id="fxCountVal" class="field-val">68</span></label>
-                <input type="range" id="fxCountRange" min="0" max="150" value="68" />
+                <label class="field-label" for="fxCountRange"><span>粒子密度</span><span id="fxCountVal" class="field-val">0</span></label>
+                <input type="range" id="fxCountRange" min="0" max="150" value="0" />
               </div>
               <div class="field-row">
-                <label class="field-label" for="fxBloomRange"><span>呼吸辉光</span><span id="fxBloomVal" class="field-val">42%</span></label>
-                <input type="range" id="fxBloomRange" min="0" max="100" value="42" />
+                <label class="field-label" for="fxBloomRange"><span>呼吸辉光</span><span id="fxBloomVal" class="field-val">0%</span></label>
+                <input type="range" id="fxBloomRange" min="0" max="100" value="0" />
               </div>
               <div class="field-row">
-                <label class="field-label" for="fxTwinkleRange"><span>星群闪烁</span><span id="fxTwinkleVal" class="field-val">55%</span></label>
-                <input type="range" id="fxTwinkleRange" min="0" max="100" value="55" />
+                <label class="field-label" for="fxTwinkleRange"><span>星群闪烁</span><span id="fxTwinkleVal" class="field-val">0%</span></label>
+                <input type="range" id="fxTwinkleRange" min="0" max="100" value="0" />
               </div>
               <div class="field-row">
-                <label class="field-label" for="fxCameraRange"><span>镜头微呼吸</span><span id="fxCameraVal" class="field-val">38%</span></label>
-                <input type="range" id="fxCameraRange" min="0" max="100" value="38" />
+                <label class="field-label" for="fxCameraRange"><span>镜头呼吸</span><span id="fxCameraVal" class="field-val">0%</span></label>
+                <input type="range" id="fxCameraRange" min="0" max="100" value="0" />
               </div>
             </div>
 
             <label class="switch-item">
-              <span>保护 UI 黄金留白宁静区（抑制时钟与搜索框下方前景粒子）</span>
+              <span>保护 UI 留白区（抑制前景粒子）</span>
               <input type="checkbox" id="fxProtectSafeZone" checked />
             </label>
 
             <div class="field-grid-2">
               <div class="field-row">
-                <label class="field-label" for="fxResSelect">录制分辨率</label>
+                <label class="field-label" for="fxResSelect">分辨率</label>
                 <select id="fxResSelect" class="select-control">
-                  <option value="1920x1080">1920 × 1080 (FHD 30fps)</option>
-                  <option value="2560x1440">2560 × 1440 (2K QHD 30fps)</option>
+                  <option value="1920x1080">1080p 30fps</option>
+                  <option value="2560x1440">2K QHD 30fps</option>
                 </select>
               </div>
               <div class="field-row">
-                <label class="field-label" for="fxDurationSelect">无缝循环周期</label>
+                <label class="field-label" for="fxDurationSelect">循环时长</label>
                 <select id="fxDurationSelect" class="select-control">
-                  <option value="6">6 秒无缝循环 (轻量)</option>
-                  <option value="10" selected>10 秒无缝循环 (推荐)</option>
-                  <option value="16">16 秒无缝循环 (细腻)</option>
+                  <option value="6">6 秒</option>
+                  <option value="10" selected>10 秒</option>
+                  <option value="16">16 秒</option>
                 </select>
               </div>
             </div>
 
-            <div id="fxRecordProgressWrap" hidden style="display:none;flex-direction:column;gap:6px;">
+            <div id="fxRecordProgressWrap" hidden style="display:none;flex-direction:column;gap:5px;">
               <div class="field-label">
-                <span id="fxRecordStatusLabel">正在烘培无缝循环视频流…</span>
+                <span>正在烘培视频…</span>
                 <span id="fxRecordPercent" class="field-val">0%</span>
               </div>
               <div class="record-progress-bar"><div id="fxRecordBarFill"></div></div>
             </div>
 
-            <button type="button" id="btnBakeDynamicVideo" class="btn btn-primary" style="width:100%;">
-              烘培动态视频壁纸并装入当前主题
-            </button>
+            <button type="button" id="btnBakeDynamicVideo" class="btn btn-primary" style="width:100%;">烘培动态视频壁纸并装入</button>
           </div>
         </section>
 
-        <!-- ==================== TAB 3: SKIN & AUTO-PALETTE ==================== -->
+        <!-- TAB 3: SKIN -->
         <section id="paneSkin" class="insp-pane" role="tabpanel" aria-labelledby="tabBtnSkin">
           <div class="panel-section">
             <div class="section-head">
-              <h2 class="section-title">智能印象取色与枚举锁保护</h2>
-              <button type="button" id="btnAutoPaletteInspector" class="btn btn-sm">从壁纸提取 6 色</button>
+              <h2 class="section-title">智能取色与枚举锁</h2>
+              <button type="button" id="btnAutoPaletteInspector" class="btn btn-sm">从壁纸提取</button>
             </div>
-
-            <div class="callout-box is-amber">
-              <strong>源码级防坑保护已启用：</strong>扩展 <code>preferences.js</code> 规定外层 <code>look.accent</code> 仅允许 5 个固定预设色值（即使开启自定义 <code>skin</code> 也会校验）。本编辑器已将其锁定在下方 5 色枚举内，你的任意自定义主题色安全写入 <code>look.skin.accent</code>。
+            <div class="callout-box is-info">
+              外层 <code>look.accent</code> 受扩展限制仅允许 5 个预设值；你的自定义主色会安全写入内层 <code>look.skin.accent</code>。
             </div>
-
             <div class="field-row">
-              <span class="field-label"><span>外层 look.accent (5色合法枚举锁)</span><span id="outerAccentHexVal" class="field-val">#fadd9c</span></span>
-              <div id="outerAccentSwatches" class="accent-enum-row" role="radiogroup" aria-label="外层 look.accent 合法预设"></div>
+              <span class="field-label"><span>外层 look.accent 预设</span><span id="outerAccentHexVal" class="field-val">#fadd9c</span></span>
+              <div id="outerAccentSwatches" class="accent-enum-row" role="radiogroup"></div>
             </div>
           </div>
 
           <div class="panel-section">
-            <div class="section-head">
-              <h2 class="section-title">独立风格命名与 6 色系统 (look.skin)</h2>
-            </div>
-
+            <div class="section-head"><h2 class="section-title">6 色印象皮肤</h2></div>
             <div class="field-grid-3">
               <div class="field-row">
-                <label class="field-label" for="skinNameInput">风格名 (≤24)</label>
-                <input id="skinNameInput" class="input-control" type="text" maxlength="24" value="奇迹王冠" />
+                <label class="field-label" for="skinNameInput">风格名</label>
+                <input id="skinNameInput" class="input-control" type="text" maxlength="24" />
               </div>
               <div class="field-row">
-                <label class="field-label" for="skinPaletteInput">配色名 (≤24)</label>
-                <input id="skinPaletteInput" class="input-control" type="text" maxlength="24" value="帝皇钴蓝 · 王冠金" />
+                <label class="field-label" for="skinPaletteInput">配色名</label>
+                <input id="skinPaletteInput" class="input-control" type="text" maxlength="24" />
               </div>
               <div class="field-row">
-                <label class="field-label" for="skinToneInput">明暗名 (≤24)</label>
-                <input id="skinToneInput" class="input-control" type="text" maxlength="24" value="暮光赛场蓝" />
+                <label class="field-label" for="skinToneInput">基调名</label>
+                <input id="skinToneInput" class="input-control" type="text" maxlength="24" />
               </div>
             </div>
-
             <div id="skinColorsGrid" class="field-grid-2"></div>
           </div>
 
           <div class="panel-section">
-            <div class="section-head">
-              <h2 class="section-title">控件形态与毛玻璃质感</h2>
-            </div>
+            <div class="section-head"><h2 class="section-title">形态与材质参数</h2></div>
             <div id="skinChoicesGrid" class="field-grid-2"></div>
-
-            <div class="field-grid-2" style="margin-top:4px;">
+            <div class="field-grid-2">
               <div class="field-row">
-                <label class="field-label" for="lookGlassRange"><span>毛玻璃模糊 (glass)</span><span id="lookGlassVal" class="field-val">24 px</span></label>
+                <label class="field-label" for="lookGlassRange"><span>毛玻璃模糊</span><span id="lookGlassVal" class="field-val">24 px</span></label>
                 <input type="range" id="lookGlassRange" min="0" max="40" value="24" />
               </div>
               <div class="field-row">
-                <label class="field-label" for="lookOpacityRange"><span>面板不透明度 (opacity)</span><span id="lookOpacityVal" class="field-val">74%</span></label>
+                <label class="field-label" for="lookOpacityRange"><span>面板浓度</span><span id="lookOpacityVal" class="field-val">74%</span></label>
                 <input type="range" id="lookOpacityRange" min="15" max="90" value="74" />
               </div>
               <div class="field-row">
-                <label class="field-label" for="skinGlowRange"><span>辉光强度 (glow)</span><span id="skinGlowVal" class="field-val">16 px</span></label>
+                <label class="field-label" for="skinGlowRange"><span>辉光</span><span id="skinGlowVal" class="field-val">16 px</span></label>
                 <input type="range" id="skinGlowRange" min="0" max="36" value="16" />
               </div>
               <div class="field-row">
-                <label class="field-label" for="skinRadiusRange"><span>面板圆角 (radius)</span><span id="skinRadiusVal" class="field-val">18 px</span></label>
+                <label class="field-label" for="skinRadiusRange"><span>圆角</span><span id="skinRadiusVal" class="field-val">18 px</span></label>
                 <input type="range" id="skinRadiusRange" min="0" max="36" value="18" />
               </div>
               <div class="field-row">
-                <label class="field-label" for="skinTrackingRange"><span>时间字距 (tracking)</span><span id="skinTrackingVal" class="field-val">3 px</span></label>
+                <label class="field-label" for="skinTrackingRange"><span>数字字距</span><span id="skinTrackingVal" class="field-val">3 px</span></label>
                 <input type="range" id="skinTrackingRange" min="-2" max="10" value="3" />
               </div>
               <div class="field-row">
-                <label class="field-label" for="skinDensityRange"><span>菜单浓度 (density)</span><span id="skinDensityVal" class="field-val">92%</span></label>
+                <label class="field-label" for="skinDensityRange"><span>菜单浓度</span><span id="skinDensityVal" class="field-val">92%</span></label>
                 <input type="range" id="skinDensityRange" min="70" max="100" value="92" />
               </div>
               <div class="field-row">
-                <label class="field-label" for="lookSizeRange"><span>Dock 尺寸 (size)</span><span id="lookSizeVal" class="field-val">100%</span></label>
+                <label class="field-label" for="lookSizeRange"><span>Dock 尺寸</span><span id="lookSizeVal" class="field-val">100%</span></label>
                 <input type="range" id="lookSizeRange" min="75" max="110" value="100" />
               </div>
               <div class="field-row">
-                <label class="field-label" for="lookSpaceRange"><span>Dock 间距 (space)</span><span id="lookSpaceVal" class="field-val">4</span></label>
+                <label class="field-label" for="lookSpaceRange"><span>Dock 间距</span><span id="lookSpaceVal" class="field-val">4</span></label>
                 <input type="range" id="lookSpaceRange" min="0" max="12" value="4" />
               </div>
             </div>
           </div>
         </section>
 
-        <!-- ==================== TAB 4: WORKSHOP WIDGETS ==================== -->
+        <!-- TAB 4: WIDGETS -->
         <section id="paneWidgets" class="insp-pane" role="tabpanel" aria-labelledby="tabBtnWidgets">
           <div class="panel-section">
             <div class="section-head">
-              <h2 class="section-title">桌面工坊动态组件 (items · 最多 6 个)</h2>
+              <h2 class="section-title">动态卡片组件 (≤6)</h2>
               <button type="button" id="btnAddWidget" class="btn btn-sm">＋ 新增组件</button>
             </div>
-            <p class="section-hint">支持便签、实时时钟、倒数日、日期与今日/年度进度条，支持无代码安全日历表达式（点击下方变量芯片可快速插入）。</p>
             <div id="widgetsListTabs" class="chip-row"></div>
           </div>
 
           <div id="widgetDetailEditor" class="panel-section">
-            <div class="callout-box" id="noWidgetPlaceholder">
-              当前主题未附带额外桌面卡片组件（保持纯粹极简桌面）。点击右上角「＋ 新增组件」可添加纪念日倒计时或动态问候语。
-            </div>
+            <div class="callout-box" id="noWidgetPlaceholder">暂无额外桌面组件。点击「＋ 新增组件」可添加便签、倒数日或进度条卡片，支持拖拽与磁吸对齐。</div>
 
-            <div id="widgetFormFields" hidden style="display:none;flex-direction:column;gap:11px;">
+            <div id="widgetFormFields" hidden style="display:none;flex-direction:column;gap:10px;">
               <div class="field-grid-2">
                 <div class="field-row">
-                  <label class="field-label" for="wgTypeSelect">组件类型 (type)</label>
+                  <label class="field-label" for="wgTypeSelect">类型</label>
                   <select id="wgTypeSelect" class="select-control">
-                    <option value="note">动态文字便签 (note)</option>
-                    <option value="clock">数字时钟卡片 (clock)</option>
-                    <option value="days">纪念日/倒数日 (days)</option>
-                    <option value="date">日历日期卡片 (date)</option>
-                    <option value="progress">时间进度条 (progress)</option>
+                    <option value="note">便签 (note)</option>
+                    <option value="clock">时钟 (clock)</option>
+                    <option value="days">倒数日 (days)</option>
+                    <option value="date">日期 (date)</option>
+                    <option value="progress">进度条 (progress)</option>
                   </select>
                 </div>
                 <div class="field-row">
-                  <label class="field-label" for="wgStyleSelect">卡片外框 (style)</label>
+                  <label class="field-label" for="wgStyleSelect">外框</label>
                   <select id="wgStyleSelect" class="select-control">
-                    <option value="soft">柔和圆角 (soft)</option>
-                    <option value="pill">胶囊徽章 (pill)</option>
-                    <option value="tile">利落方砖 (tile)</option>
+                    <option value="soft">圆角 (soft)</option>
+                    <option value="pill">胶囊 (pill)</option>
+                    <option value="tile">方砖 (tile)</option>
                   </select>
                 </div>
               </div>
 
               <div class="field-row">
                 <div class="field-label">
-                  <label for="wgTextInput">展示文本 / 动态表达式 (≤180字符)</label>
-                  <button type="button" id="btnDeleteWidget" class="btn btn-subtle btn-sm" style="color:var(--status-err);">删除此组件</button>
+                  <label for="wgTextInput">文本 / 表达式</label>
+                  <button type="button" id="btnDeleteWidget" class="btn btn-ghost btn-sm" style="color:var(--err);">删除</button>
                 </div>
-                <input id="wgTextInput" class="input-control" type="text" maxlength="180" value="{{hour < 12 ? '早安，训练员' : '向着奇迹飞跃'}} · {{time}}" />
-                <div class="chip-row" style="margin-top:3px;">
+                <input id="wgTextInput" class="input-control" type="text" maxlength="180" />
+                <div class="chip-row">
                   <button type="button" class="var-chip" data-insert="{{time}}">{{time}}</button>
                   <button type="button" class="var-chip" data-insert="{{today}}">{{today}}</button>
                   <button type="button" class="var-chip" data-insert="{{hour < 12 ? '早安' : '你好'}}">条件问候</button>
                   <button type="button" class="var-chip" data-insert="{{dayPercent}}%">{{dayPercent}}%</button>
-                  <button type="button" class="var-chip" data-insert="{{yearPercent}}%">{{yearPercent}}%</button>
                 </div>
               </div>
 
               <div class="field-grid-3">
                 <div class="field-row">
-                  <label class="field-label" for="wgDateInput">目标日期 (date)</label>
-                  <input id="wgDateInput" class="input-control" type="date" value="2026-12-27" />
+                  <label class="field-label" for="wgDateInput">目标日期</label>
+                  <input id="wgDateInput" class="input-control" type="date" />
                 </div>
                 <div class="field-row">
-                  <label class="field-label" for="wgFontSelect">字体 (font)</label>
+                  <label class="field-label" for="wgFontSelect">字体</label>
                   <select id="wgFontSelect" class="select-control">
-                    <option value="sans">无衬线 (sans)</option>
-                    <option value="serif">衬线 (serif)</option>
-                    <option value="mono">等宽 (mono)</option>
+                    <option value="sans">无衬线</option>
+                    <option value="serif">衬线</option>
+                    <option value="mono">等宽</option>
                   </select>
                 </div>
                 <div class="field-row">
                   <label class="field-label" for="wgPeriodSelect">进度周期</label>
                   <select id="wgPeriodSelect" class="select-control">
-                    <option value="day">今日进度 (day)</option>
-                    <option value="year">年度进度 (year)</option>
+                    <option value="day">今日</option>
+                    <option value="year">年度</option>
                   </select>
                 </div>
               </div>
 
               <div class="field-grid-2">
                 <div class="field-row">
-                  <span class="field-label">文字颜色 (ink)</span>
-                  <div class="color-field">
-                    <input type="color" id="wgInkPicker" value="#ffe7a3" />
-                    <input type="text" id="wgInkText" value="#ffe7a3" maxlength="7" />
-                  </div>
+                  <span class="field-label">文字色</span>
+                  <div class="color-field"><input type="color" id="wgInkPicker" /><input type="text" id="wgInkText" maxlength="7" /></div>
                 </div>
                 <div class="field-row">
-                  <span class="field-label">底板颜色 (paper)</span>
-                  <div class="color-field">
-                    <input type="color" id="wgPaperPicker" value="#0d1836" />
-                    <input type="text" id="wgPaperText" value="#0d1836" maxlength="7" />
-                  </div>
+                  <span class="field-label">底板色</span>
+                  <div class="color-field"><input type="color" id="wgPaperPicker" /><input type="text" id="wgPaperText" maxlength="7" /></div>
                 </div>
               </div>
 
               <div class="field-grid-3">
                 <div class="field-row">
-                  <label class="field-label" for="wgAlphaRange"><span>底板浓度</span><span id="wgAlphaVal" class="field-val">68%</span></label>
+                  <label class="field-label" for="wgAlphaRange"><span>浓度</span><span id="wgAlphaVal" class="field-val">68%</span></label>
                   <input type="range" id="wgAlphaRange" min="0" max="100" value="68" />
                 </div>
                 <div class="field-row">
@@ -667,67 +755,82 @@
           </div>
         </section>
 
-        <!-- ==================== TAB 5: PROTOCOL & VALIDATION ==================== -->
+        <!-- TAB 5: PROTOCOL & EXPORT -->
         <section id="paneProtocol" class="insp-pane" role="tabpanel" aria-labelledby="tabBtnProtocol">
           <div class="panel-section">
             <div class="section-head">
-              <h2 class="section-title">TABR03 二进制封包透视图</h2>
-              <span id="packetTotalReadout" class="field-val">总计 0.14 MB</span>
+              <h2 class="section-title">TABR03 二进制结构</h2>
+              <span id="packetTotalReadout" class="field-val">0.00 MB</span>
             </div>
             <div class="packet-bar">
-              <div class="packet-seg">
-                <strong>[0..7] 魔数</strong>
-                <span id="pktMagic">TABR03\r\n (8B)</span>
-              </div>
-              <div class="packet-seg">
-                <strong>[8..11] 头长</strong>
-                <span id="pktLen">uint32 BE (4B)</span>
-              </div>
-              <div class="packet-seg">
-                <strong>[12..12+N] 清单</strong>
-                <span id="pktJson">1014 B UTF-8</span>
-              </div>
-              <div class="packet-seg">
-                <strong>[12+N..EOF] 媒体</strong>
-                <span id="pktBlob">image/webp</span>
-              </div>
+              <div class="packet-seg"><strong>魔数 (8B)</strong><span id="pktMagic">TABR03\r\n</span></div>
+              <div class="packet-seg"><strong>头长 (4B)</strong><span id="pktLen">uint32 BE</span></div>
+              <div class="packet-seg"><strong>清单 JSON</strong><span id="pktJson">0 B</span></div>
+              <div class="packet-seg"><strong>媒体载荷</strong><span id="pktBlob">无</span></div>
             </div>
           </div>
 
           <div class="panel-section">
-            <div class="section-head">
-              <h2 class="section-title">扩展源码级 8 项实时校验 (studioPack)</h2>
-            </div>
+            <div class="section-head"><h2 class="section-title">扩展源码级实时校验</h2></div>
             <ul id="validationChecklist" class="check-list"></ul>
           </div>
 
           <div class="panel-section">
             <div class="section-head">
-              <h2 class="section-title">作品清单 JSON 双向编辑器</h2>
-              <div style="display:flex;gap:6px;">
-                <button type="button" id="btnCopyManifestJson" class="btn btn-sm">复制 JSON</button>
-                <button type="button" id="btnApplyManifestJson" class="btn btn-sm">写入画布</button>
+              <h2 class="section-title">Manifest JSON</h2>
+              <div style="display:flex;gap:5px;">
+                <button type="button" id="btnCopyManifestJson" class="btn btn-sm">复制</button>
+                <button type="button" id="btnApplyManifestJson" class="btn btn-sm">应用</button>
               </div>
             </div>
-            <textarea id="manifestJsonEditor" class="code-output" style="min-height:175px;" spellcheck="false" aria-label="主题 Manifest JSON 源码"></textarea>
+            <textarea id="manifestJsonEditor" class="code-output" style="min-height:150px;" spellcheck="false"></textarea>
           </div>
 
           <div class="panel-section">
             <div class="field-grid-2">
-              <button type="button" id="btnExportPackageBottom" class="btn btn-primary">
-                打包下载 .tabrarium
-              </button>
-              <button type="button" id="btnExtractRawMedia" class="btn">
-                单独导出内嵌壁纸素材
-              </button>
+              <button type="button" id="btnSaveProjectBottom" class="btn">保存工程文件</button>
+              <button type="button" id="btnExportPackageBottom" class="btn btn-primary">导出 .tabrarium</button>
             </div>
+            <button type="button" id="btnExtractRawMedia" class="btn" style="width:100%;">仅导出内嵌壁纸素材</button>
           </div>
         </section>
       </div>
     </aside>
   </div>
 
-  <!-- Toast Notification -->
+  <!-- Tutorial Modal -->
+  <div id="tutorialModal" class="modal-backdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle">
+      <div class="modal-header">
+        <h2 id="tutorialTitle">五步制作 Tabrarium 主题指南</h2>
+        <button type="button" id="closeTutorialBtn" class="btn btn-ghost btn-sm">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="guide-step">
+          <div class="guide-step-num">1</div>
+          <div><strong>新建或打开工程</strong>在左上角「文件」菜单中新建空白主题、渐变主题，或直接拖入既有 <code>.tabrarium</code> / <code>.tabrariumproj</code> 文件二次编辑。</div>
+        </div>
+        <div class="guide-step">
+          <div class="guide-step-num">2</div>
+          <div><strong>导入壁纸或合成动态特效</strong>在「壁纸」面板上传图片/视频。若只有静态插画，可开启无缝动态特效并点击「烘培动态视频壁纸并装入」。</div>
+        </div>
+        <div class="guide-step">
+          <div class="guide-step-num">3</div>
+          <div><strong>拖拽布局与磁吸对齐</strong>打开底部「留白参考线」，在画布上拖拽时间、日期和搜索框。移动时会自动吸附中线、三分线及相邻部件；按住 <code>Alt</code> 可自由微调。</div>
+        </div>
+        <div class="guide-step">
+          <div class="guide-step-num">4</div>
+          <div><strong>智能取色与皮肤定制</strong>点击「智能取色」自动生成和谐的 6 色皮肤，编辑器会自动将外层 <code>look.accent</code> 锁定在扩展允许的 5 个预设枚举中，彻底避免格式报错。</div>
+        </div>
+        <div class="guide-step">
+          <div class="guide-step-num">5</div>
+          <div><strong>保存工程与导出成品</strong>「保存工程文件」可导出 <code>.tabrariumproj</code> 方便下次续作；确认右上角绿灯「校验通过」后点击「导出」即可获得可直接导入 Tabrarium 扩展的 <code>.tabrarium</code> 成品包。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
   <div id="toastNotice" class="toast-notice" role="status" aria-live="polite"></div>
 
   <script type="module" src="./js/studio-app.js"></script>

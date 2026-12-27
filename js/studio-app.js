@@ -1,6 +1,8 @@
 /**
  * studio-app.js
- * Main Interactive Controller for Tabrarium Theme Studio
+ * Tabrarium Theme Studio — Clean Light IDE Controller
+ * Features: Welcome Start View, Top IDE Menu Bar, .tabrariumproj Save/Open,
+ * Smart Magnetic Auto-Snapping Guides, .tabrarium Round-Trip Unpack/Pack.
  */
 
 import {
@@ -27,11 +29,82 @@ import {
   buildUniversalAgentPrompt,
 } from "./palette-prompt.js";
 
-import { FX_PRESETS, DynamicFxCompositor } from "./fx-compositor.js";
+import { DynamicFxCompositor } from "./fx-compositor.js";
 
 const $ = (id) => document.getElementById(id);
 
-/* ---------- Built-in Working Demonstration Presets ---------- */
+const RECENT_STORAGE_KEY = "tabrarium.studio.recent";
+const THEME_STORAGE_KEY = "tabrarium.studio.uiTheme";
+
+/* ---------- Default Blank & Demo Templates ---------- */
+function createBlankThemeDraft(useGradient = false) {
+  return {
+    kind: "theme",
+    name: useGradient ? "新建渐变主题" : "未命名空白主题",
+    wall: useGradient
+      ? {
+          source: "paint",
+          fit: "cover",
+          bright: 100,
+          blur: 0,
+          speed: "1",
+          a: "#1e3a5f",
+          b: "#e8b48a",
+          angle: 162,
+          pattern: "hills",
+        }
+      : { source: "file", fit: "cover", bright: 100, blur: 0, speed: "1" },
+    items: [],
+    look: {
+      surface: "custom",
+      desktop: "minimal",
+      side: "left",
+      palette: "original",
+      tone: "night",
+      accent: "#fadd9c",
+      glass: 22,
+      opacity: 72,
+      size: 100,
+      space: 4,
+      showClock: "1",
+      showDate: "1",
+      showQuery: "1",
+      hideDock: "0",
+      showGuide: "1",
+      showGlass: "1",
+      showNames: "1",
+      skin: {
+        version: 1,
+        name: "默认风格",
+        palette: "暮蓝金",
+        tone: "夜色",
+        accent: "#60a5fa",
+        text: "#f8fafc",
+        panel: "#0f172a",
+        field: "#0b1220",
+        clock: "#f8fafc",
+        rim: "#60a5fa",
+        font: "line",
+        search: "halo",
+        button: "ring",
+        dock: "float",
+        material: "frost",
+        motion: "tide",
+        glow: 12,
+        tracking: 2,
+        radius: 16,
+        density: 92,
+      },
+      preset: "",
+      parts: [
+        { id: "time", x: 0.172, y: 0.09, size: 78, visible: true },
+        { id: "today", x: 0.172, y: 0.19, size: 96, visible: true },
+        { id: "search", x: 0.172, y: 0.305, size: 54, visible: true },
+      ],
+    },
+  };
+}
+
 const DEMO_PRESETS = {
   teio: {
     assetUrl: "./assets/teio-demo.webp",
@@ -245,21 +318,26 @@ const DEMO_PRESETS = {
   },
 };
 
-/* ---------- Studio State ---------- */
+/* ---------- Application State ---------- */
 const state = {
-  draft: structuredClone(DEMO_PRESETS.teio.draft),
+  view: "welcome", // "welcome" | "editor"
+  draft: createBlankThemeDraft(false),
   mediaBlob: null,
   mediaUrl: null,
   mediaMeta: null,
   selectedWidgetIdx: -1,
+  snapEnabled: true,
   showSafeZone: false,
   pureWallView: false,
+  inspectorOpen: true,
+  uiTheme: localStorage.getItem(THEME_STORAGE_KEY) || "light",
   activeTab: "layout",
   isRecording: false,
   jsonFocused: false,
 };
 
 const fx = new DynamicFxCompositor();
+fx.setConfig({ preset: "none" });
 let toastTimer = null;
 
 function notify(msg) {
@@ -267,12 +345,300 @@ function notify(msg) {
   el.textContent = msg;
   el.classList.add("is-visible");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("is-visible"), 3600);
+  toastTimer = setTimeout(() => el.classList.remove("is-visible"), 3400);
+}
+
+/* ---------- View & Appearance Management ---------- */
+function applyUiTheme() {
+  if (state.uiTheme === "dark") {
+    document.documentElement.setAttribute("data-ui-theme", "dark");
+  } else {
+    document.documentElement.removeAttribute("data-ui-theme");
+  }
+  $("chkMenuDark").textContent = state.uiTheme === "dark" ? "✓" : "";
+}
+
+function setViewMode(mode) {
+  state.view = mode;
+  const inEditor = mode === "editor";
+  $("welcomeView").hidden = inEditor;
+  $("editorWorkbench").hidden = !inEditor;
+  $("topbarCenter").hidden = !inEditor;
+  $("topbarRight").hidden = !inEditor;
+  $("menuSaveProject").disabled = !inEditor;
+  $("menuExportPackage").disabled = !inEditor;
+  $("menuExtractMedia").disabled = !inEditor || !state.mediaBlob;
+
+  if (inEditor) {
+    syncAll();
+  } else {
+    clearSnapGuides();
+    renderRecentList();
+  }
+}
+
+function syncViewMenuChecks() {
+  $("chkMenuSnap").textContent = state.snapEnabled ? "✓" : "";
+  $("chkMenuSafezone").textContent = state.showSafeZone ? "✓" : "";
+  $("chkMenuPure").textContent = state.pureWallView ? "✓" : "";
+  $("chkMenuInspector").textContent = state.inspectorOpen ? "✓" : "";
+  $("btnToggleSnap").setAttribute("aria-pressed", String(state.snapEnabled));
+  $("btnToggleSafezone").setAttribute("aria-pressed", String(state.showSafeZone));
+  $("btnTogglePureWall").setAttribute("aria-pressed", String(state.pureWallView));
+  $("editorWorkbench").classList.toggle("is-inspector-collapsed", !state.inspectorOpen);
+}
+
+/* ---------- Recent Projects Persistence (metadata only) ---------- */
+function saveRecentEntry(name, kind) {
+  try {
+    const raw = localStorage.getItem(RECENT_STORAGE_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    const filtered = list.filter((x) => x.name !== name);
+    filtered.unshift({ name, kind, ts: Date.now() });
+    localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(filtered.slice(0, 4)));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function renderRecentList() {
+  const wrap = $("welcomeRecentList");
+  const baseHtml = `
+    <button type="button" id="welcomeTutorialBtn" class="welcome-list-btn">
+      <strong>五步主题制作入门教程</strong>
+      <small>查看说明</small>
+    </button>
+    <button type="button" id="welcomePromptBtn" class="welcome-list-btn">
+      <strong>复制 AI 全流程制作提示词</strong>
+      <small>含枚举锁</small>
+    </button>
+  `;
+  let extra = "";
+  try {
+    const raw = localStorage.getItem(RECENT_STORAGE_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    if (list.length) {
+      const kindMap = { theme: "主题", wall: "壁纸", widget: "组件" };
+      extra = list
+        .slice(0, 2)
+        .map(
+          (item) => `
+          <div class="welcome-list-btn" style="cursor:default;opacity:0.78;">
+            <strong>${item.name.replace(/</g, "&lt;")}</strong>
+            <small>最近 · ${kindMap[item.kind] || "主题"}</small>
+          </div>`
+        )
+        .join("");
+    }
+  } catch {
+    // ignore
+  }
+  wrap.innerHTML = extra + baseHtml;
+  $("welcomeTutorialBtn").addEventListener("click", () => ($("tutorialModal").hidden = false));
+  $("welcomePromptBtn").addEventListener("click", () => {
+    navigator.clipboard?.writeText(buildUniversalAgentPrompt(state.draft.name));
+    notify("已复制 AI 全流程制作提示词（含 look.accent 枚举锁）");
+  });
+}
+
+/* ---------- Project File (.tabrariumproj) Save / Open ---------- */
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function saveProjectFile() {
+  try {
+    const proj = {
+      format: "tabrarium-studio-project-v1",
+      savedAt: new Date().toISOString(),
+      draft: state.draft,
+      fxConfig: fx.config,
+      media: null,
+    };
+
+    if (state.mediaBlob && state.draft.wall?.source === "file") {
+      if (state.mediaBlob.size <= 16 * 1024 * 1024) {
+        proj.media = {
+          mime: state.mediaBlob.type,
+          dataUrl: await blobToDataUrl(state.mediaBlob),
+        };
+      } else {
+        notify("媒体超过 16 MB，工程文件已保存全部配置（下次打开需重新拖入视频）");
+      }
+    }
+
+    const blob = new Blob([JSON.stringify(proj, null, 2)], { type: "application/json" });
+    const safeName = (state.draft.name || "未命名工程").replace(/[\\/:*?"<>|]/g, "-");
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${safeName}.tabrariumproj`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
+    saveRecentEntry(state.draft.name, state.draft.kind);
+    notify(`已保存工程文件「${safeName}.tabrariumproj」`);
+  } catch (err) {
+    notify(`保存工程失败：${err.message}`);
+  }
+}
+
+async function openProjectFile(file) {
+  try {
+    const text = await file.text();
+    const proj = JSON.parse(text);
+    if (!proj.draft || typeof proj.draft !== "object") {
+      throw new Error("无效的工程文件结构");
+    }
+    state.draft = proj.draft;
+    if (proj.fxConfig) fx.setConfig(proj.fxConfig);
+    state.selectedWidgetIdx = state.draft.items?.length ? 0 : -1;
+
+    if (proj.media?.dataUrl) {
+      const resp = await fetch(proj.media.dataUrl);
+      const raw = await resp.blob();
+      await setMediaBlob(raw.slice(0, raw.size, proj.media.mime || raw.type));
+    } else {
+      await setMediaBlob(null);
+    }
+
+    setViewMode("editor");
+    saveRecentEntry(state.draft.name, state.draft.kind);
+    notify(`已打开工程「${state.draft.name}」`);
+  } catch (err) {
+    notify(`打开工程失败：${err.message}`);
+  }
+}
+
+/* ---------- Smart Magnetic Auto-Snapping Engine ---------- */
+const SNAP_THRESHOLD = 0.015; // 1.5% of stage width/height
+
+function clearSnapGuides() {
+  $("tbSnapGuides").innerHTML = "";
+}
+
+function renderSnapGuides(vGuides, hGuides) {
+  const wrap = $("tbSnapGuides");
+  wrap.innerHTML = "";
+
+  for (const g of vGuides) {
+    const line = document.createElement("div");
+    line.className = `snap-line-v${g.isCenter ? " is-center" : ""}`;
+    line.style.left = `${g.pos * 100}%`;
+    wrap.appendChild(line);
+
+    if (g.label) {
+      const badge = document.createElement("div");
+      badge.className = "snap-badge";
+      badge.style.left = `${g.pos * 100}%`;
+      badge.style.top = "7%";
+      badge.textContent = g.label;
+      wrap.appendChild(badge);
+    }
+  }
+
+  for (const g of hGuides) {
+    const line = document.createElement("div");
+    line.className = `snap-line-h${g.isCenter ? " is-center" : ""}`;
+    line.style.top = `${g.pos * 100}%`;
+    wrap.appendChild(line);
+
+    if (g.label) {
+      const badge = document.createElement("div");
+      badge.className = "snap-badge";
+      badge.style.left = "8%";
+      badge.style.top = `${g.pos * 100}%`;
+      badge.style.transform = "translate(0, -120%)";
+      badge.textContent = g.label;
+      wrap.appendChild(badge);
+    }
+  }
+}
+
+function computeMagneticSnap(rawX, rawY, excludeKey, altBypass = false) {
+  if (!state.snapEnabled || altBypass) {
+    clearSnapGuides();
+    return { x: rawX, y: rawY };
+  }
+
+  const xTargets = [
+    { pos: 0.5, label: "水平中线 50%", isCenter: true },
+    { pos: 0.172, label: "左留白轴" },
+    { pos: 0.21, label: "简约轴" },
+    { pos: 0.333, label: "三分线" },
+    { pos: 0.667, label: "三分线" },
+    { pos: 0.79, label: "右简约轴" },
+    { pos: 0.815, label: "右留白轴" },
+  ];
+
+  const yTargets = [
+    { pos: 0.5, label: "垂直中线 50%", isCenter: true },
+    { pos: 0.086, label: "时间锚点" },
+    { pos: 0.185, label: "日期锚点" },
+    { pos: 0.302, label: "搜索锚点" },
+    { pos: 0.333, label: "三分线" },
+    { pos: 0.667, label: "三分线" },
+  ];
+
+  // Add all other visible core parts as snap targets
+  const parts = state.draft.look?.parts || [];
+  for (const p of parts) {
+    if (!p.visible || `part:${p.id}` === excludeKey) continue;
+    xTargets.push({ pos: p.x, label: `对齐 ${p.id}` });
+    yTargets.push({ pos: p.y, label: `对齐 ${p.id}` });
+  }
+
+  // Add all other workshop widgets as snap targets
+  const items = state.draft.items || [];
+  items.forEach((it, idx) => {
+    if (`widget:${idx}` === excludeKey) return;
+    xTargets.push({ pos: it.x / 100, label: `对齐组件${idx + 1}` });
+    yTargets.push({ pos: it.y / 100, label: `对齐组件${idx + 1}` });
+  });
+
+  let snappedX = rawX;
+  let snappedY = rawY;
+  const vGuides = [];
+  const hGuides = [];
+
+  let bestDx = SNAP_THRESHOLD;
+  let bestXt = null;
+  for (const t of xTargets) {
+    const d = Math.abs(rawX - t.pos);
+    if (d < bestDx) {
+      bestDx = d;
+      bestXt = t;
+    }
+  }
+  if (bestXt) {
+    snappedX = bestXt.pos;
+    vGuides.push(bestXt);
+  }
+
+  let bestDy = SNAP_THRESHOLD;
+  let bestYt = null;
+  for (const t of yTargets) {
+    const d = Math.abs(rawY - t.pos);
+    if (d < bestDy) {
+      bestDy = d;
+      bestYt = t;
+    }
+  }
+  if (bestYt) {
+    snappedY = bestYt.pos;
+    hGuides.push(bestYt);
+  }
+
+  renderSnapGuides(vGuides, hGuides);
+  return { x: snappedX, y: snappedY };
 }
 
 /* ---------- Dynamic Form Builders ---------- */
 function initDynamicForms() {
-  // 1. Outer look.accent 5-enum swatches
   const swatchWrap = $("outerAccentSwatches");
   swatchWrap.innerHTML = "";
   for (const item of OUTER_ACCENTS) {
@@ -291,7 +657,6 @@ function initDynamicForms() {
     swatchWrap.appendChild(btn);
   }
 
-  // 2. Inner look.skin 6 color controls
   const colorGrid = $("skinColorsGrid");
   colorGrid.innerHTML = "";
   for (const [key, labelText] of Object.entries(SKIN_SPECS.colors)) {
@@ -305,15 +670,12 @@ function initDynamicForms() {
       </div>
     `;
     colorGrid.appendChild(row);
-
     const picker = row.querySelector(`#skinColorPicker_${key}`);
     const text = row.querySelector(`#skinColorText_${key}`);
     picker.addEventListener("input", () => {
       state.draft.look.skin[key] = picker.value.toLowerCase();
       text.value = picker.value.toLowerCase();
-      if (key === "accent") {
-        state.draft.look.accent = nearestOuterAccent(picker.value);
-      }
+      if (key === "accent") state.draft.look.accent = nearestOuterAccent(picker.value);
       syncAll();
     });
     text.addEventListener("change", () => {
@@ -330,14 +692,13 @@ function initDynamicForms() {
     });
   }
 
-  // 3. Inner look.skin 6 style choice dropdowns
   const choiceLabels = {
-    font: "时间字体 (font)",
-    search: "搜索框形态 (search)",
-    button: "按钮形态 (button)",
-    dock: "Dock 底座 (dock)",
-    material: "面板材质 (material)",
-    motion: "动效风格 (motion)",
+    font: "时间字体",
+    search: "搜索框",
+    button: "按钮形态",
+    dock: "Dock 底座",
+    material: "材质",
+    motion: "动效",
   };
   const choicesGrid = $("skinChoicesGrid");
   choicesGrid.innerHTML = "";
@@ -358,20 +719,18 @@ function initDynamicForms() {
     });
   }
 
-  // 4. Core 3 Parts controls (time, today, search)
   const partTitles = { time: "时间 (time)", today: "日期 (today)", search: "搜索框 (search)" };
   const partsWrap = $("partsControlsContainer");
   partsWrap.innerHTML = "";
   for (const id of LAYOUT_PARTS) {
     const card = document.createElement("div");
-    card.style.cssText =
-      "padding:9px 10px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--line-subtle);display:flex;flex-direction:column;gap:7px;";
+    card.className = "part-card";
     card.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;">
         <strong>${partTitles[id]}</strong>
         <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
-          <span style="color:var(--ink-secondary);">可见</span>
-          <input type="checkbox" id="partVis_${id}" checked style="accent-color:var(--accent-amber);" />
+          <span style="color:var(--ink-secondary);font-size:11.5px;">显示</span>
+          <input type="checkbox" id="partVis_${id}" checked style="accent-color:var(--accent);" />
         </label>
       </div>
       <div class="field-grid-3">
@@ -391,7 +750,7 @@ function initDynamicForms() {
     `;
     partsWrap.appendChild(card);
 
-    const getPart = () => state.draft.look.parts?.find((p) => p.id === id);
+    const getPart = () => state.draft.look?.parts?.find((p) => p.id === id);
     card.querySelector(`#partVis_${id}`).addEventListener("change", (e) => {
       const p = getPart();
       if (p) p.visible = e.target.checked;
@@ -411,7 +770,7 @@ function initDynamicForms() {
   }
 }
 
-/* ---------- Media Loading & Rendering ---------- */
+/* ---------- Media Loading ---------- */
 async function setMediaBlob(blob) {
   if (state.mediaUrl) {
     URL.revokeObjectURL(state.mediaUrl);
@@ -426,8 +785,10 @@ async function setMediaBlob(blob) {
   vid.hidden = true;
   vid.pause();
 
+  $("menuExtractMedia").disabled = state.view !== "editor" || !blob;
+
   if (!blob) {
-    syncAll();
+    if (state.view === "editor") syncAll();
     return;
   }
 
@@ -448,16 +809,12 @@ async function setMediaBlob(blob) {
     });
     img.hidden = false;
   }
-  syncAll();
+  if (state.view === "editor") syncAll();
 }
 
 function getActiveDrawableSource() {
-  if (state.draft.wall?.source === "paint") {
-    return $("tbPaintCanvas");
-  }
-  if (state.mediaMeta?.isVideo) {
-    return $("tbWallVideo");
-  }
+  if (state.draft.wall?.source === "paint") return $("tbPaintCanvas");
+  if (state.mediaMeta?.isVideo) return $("tbWallVideo");
   const img = $("tbWallImg");
   if (!img.hidden && img.naturalWidth > 0) return img;
   return null;
@@ -466,22 +823,24 @@ function getActiveDrawableSource() {
 /* ---------- Stage & Inspector Synchronization ---------- */
 function syncStageVisuals() {
   const d = state.draft;
-  const w = d.wall || { source: "paint", a: "#16294a", b: "#e8b278", angle: 168, pattern: "hills", fit: "cover", bright: 100, blur: 0, speed: "1" };
+  const w = d.wall || { source: "paint", a: "#1e3a5f", b: "#e8b48a", angle: 162, pattern: "hills", fit: "cover", bright: 100, blur: 0, speed: "1" };
   const l = d.look;
 
-  // 1. Wallpaper layer
   const paintCanvas = $("tbPaintCanvas");
   const img = $("tbWallImg");
   const vid = $("tbWallVideo");
   const mediaLayer = $("tbMediaLayer");
+  const blankPrompt = $("tbBlankPrompt");
 
   if (d.kind === "widget") {
+    blankPrompt.hidden = true;
     paintCanvas.hidden = false;
     img.hidden = true;
     vid.hidden = true;
-    paintProceduralWall(paintCanvas, { a: "#111b2e", b: "#1d3557", angle: 145, pattern: "plain" }, 1280, 720);
+    paintProceduralWall(paintCanvas, { a: "#1e293b", b: "#334155", angle: 145, pattern: "plain" }, 1280, 720);
     mediaLayer.style.filter = "none";
   } else if (w.source === "paint") {
+    blankPrompt.hidden = true;
     paintCanvas.hidden = false;
     img.hidden = true;
     vid.hidden = true;
@@ -490,30 +849,35 @@ function syncStageVisuals() {
   } else {
     paintCanvas.hidden = true;
     if (state.mediaMeta?.isVideo) {
+      blankPrompt.hidden = true;
       vid.hidden = false;
       img.hidden = true;
       vid.style.objectFit = w.fit === "contain" ? "contain" : "cover";
       vid.style.objectPosition = w.fit === "top" ? "center top" : w.fit === "bottom" ? "center bottom" : "center";
       vid.playbackRate = Number(w.speed || 1);
     } else if (state.mediaUrl) {
+      blankPrompt.hidden = true;
       img.hidden = false;
       vid.hidden = true;
       img.style.objectFit = w.fit === "contain" ? "contain" : "cover";
       img.style.objectPosition = w.fit === "top" ? "center top" : w.fit === "bottom" ? "center bottom" : "center";
+    } else {
+      img.hidden = true;
+      vid.hidden = true;
+      blankPrompt.hidden = false;
     }
     mediaLayer.style.filter = `brightness(${w.bright}%) blur(${w.blur}px)`;
   }
 
-  // 2. Safezone overlay
   const side = l?.side || "left";
   $("tbSafezoneOverlay").classList.toggle("is-visible", state.showSafeZone);
   $("safezoneHudBox").dataset.side = side;
   $("safezoneFocalBox").dataset.side = side;
   fx.setConfig({ safeSide: side });
 
-  // 3. HUD Skin CSS Variables
   const hud = $("tbHudLayer");
-  hud.classList.toggle("is-hidden", state.pureWallView || d.kind === "wall");
+  const hasMediaOrPaint = d.kind === "widget" || w.source === "paint" || Boolean(state.mediaUrl);
+  hud.classList.toggle("is-hidden", state.pureWallView || d.kind === "wall" || !hasMediaOrPaint);
 
   if (l && d.kind === "theme") {
     const s = l.skin || DEMO_PRESETS.teio.draft.look.skin;
@@ -525,10 +889,10 @@ function syncStageVisuals() {
     hud.dataset.side = l.side;
 
     const faceMap = {
-      line: '"Segoe UI Light","Plus Jakarta Sans",system-ui,sans-serif',
-      sans: '"Plus Jakarta Sans","Noto Sans SC",system-ui,sans-serif',
+      line: '"Segoe UI Light",system-ui,sans-serif',
+      sans: '-apple-system,"PingFang SC","Microsoft YaHei",sans-serif',
       serif: 'Georgia,"Songti SC",serif',
-      mono: '"JetBrains Mono",Consolas,monospace',
+      mono: 'ui-monospace,Consolas,monospace',
     };
 
     hud.style.setProperty("--skin-panel", s.panel);
@@ -548,40 +912,27 @@ function syncStageVisuals() {
 
     $("partSearchSplitBtn").hidden = s.search !== "split";
 
-    // Render Clock & Date content
     const cal = calendarValues(new Date());
     const timeNode = $("partTimeContent");
-    if (s.font === "line") {
-      timeNode.innerHTML = renderLineClockSVG(cal.time, s.tracking);
-    } else {
-      timeNode.textContent = cal.time;
-    }
+    if (s.font === "line") timeNode.innerHTML = renderLineClockSVG(cal.time, s.tracking);
+    else timeNode.textContent = cal.time;
     $("partTodayContent").textContent = cal.today;
 
-    // Position Time, Today, Search parts
     const activeParts =
       l.preset && THEME_KITS[l.preset]
-        ? THEME_KITS[l.preset].parts.map(([x, y, size], idx) => ({
-            id: LAYOUT_PARTS[idx],
-            x,
-            y,
-            size,
-            visible: true,
-          }))
-        : l.parts || DEMO_PRESETS.teio.draft.look.parts;
+        ? THEME_KITS[l.preset].parts.map(([x, y, size], idx) => ({ id: LAYOUT_PARTS[idx], x, y, size, visible: true }))
+        : l.parts || createBlankThemeDraft().look.parts;
 
     const flagMap = { time: l.showClock !== "0", today: l.showDate !== "0", search: l.showQuery !== "0" };
     const baseCqw = { time: 5.8, today: 1.55, search: 1.3 };
 
     for (const p of activeParts) {
       const el = $(p.id === "time" ? "partTime" : p.id === "today" ? "partToday" : "partSearch");
-      const shown = p.visible && flagMap[p.id];
-      el.hidden = !shown;
+      el.hidden = !(p.visible && flagMap[p.id]);
       el.style.left = `${p.x * 100}%`;
       el.style.top = `${p.y * 100}%`;
       if (p.id === "search") {
-        const box = el.querySelector(".tb-search-box");
-        box.style.width = `${(28 * p.size) / 54}cqw`;
+        el.querySelector(".tb-search-box").style.width = `${(28 * p.size) / 54}cqw`;
       } else {
         el.style.fontSize = `calc(${baseCqw[p.id]}cqw * ${p.size / 100})`;
       }
@@ -589,12 +940,8 @@ function syncStageVisuals() {
 
     $("tbDock").hidden = l.hideDock === "1";
     $("tbDock").style.transform =
-      l.desktop === "side"
-        ? `translateY(-50%) scale(${l.size / 100})`
-        : `translateX(-50%) scale(${l.size / 100})`;
-    document.querySelectorAll(".tb-dock-label").forEach((n) => {
-      n.hidden = l.showNames === "0";
-    });
+      l.desktop === "side" ? `translateY(-50%) scale(${l.size / 100})` : `translateX(-50%) scale(${l.size / 100})`;
+    document.querySelectorAll(".tb-dock-label").forEach((n) => (n.hidden = l.showNames === "0"));
     $("tbCornerTools").hidden = false;
   } else if (d.kind === "widget") {
     $("partTime").hidden = true;
@@ -604,7 +951,6 @@ function syncStageVisuals() {
     $("tbCornerTools").hidden = true;
   }
 
-  // 4. Render Declarative Workshop Widgets (items)
   renderStageWidgets();
 }
 
@@ -617,9 +963,9 @@ function renderStageWidgets() {
   const now = new Date();
   const cal = calendarValues(now);
   const fontStack = {
-    sans: '"Plus Jakarta Sans","Noto Sans SC",sans-serif',
+    sans: '-apple-system,"PingFang SC",sans-serif',
     serif: 'Georgia,"Songti SC",serif',
-    mono: '"JetBrains Mono",Consolas,monospace',
+    mono: 'ui-monospace,Consolas,monospace',
   };
 
   items.forEach((item, idx) => {
@@ -634,9 +980,7 @@ function renderStageWidgets() {
     card.style.backgroundColor = `${item.paper}${alphaHex}`;
     card.style.fontFamily = fontStack[item.font || "sans"];
     card.style.textAlign = item.align || "center";
-    const sc = Number(item.scale || 100) / 100;
-    const tilt = Number(item.tilt || 0);
-    card.style.transform = `translate(-50%, -50%) scale(${sc}) rotate(${tilt}deg)`;
+    card.style.transform = `translate(-50%, -50%) scale(${Number(item.scale || 100) / 100}) rotate(${Number(item.tilt || 0)}deg)`;
 
     if (item.type === "progress") {
       const pct = item.period === "year" ? cal.yearPercent : cal.dayPercent;
@@ -648,8 +992,7 @@ function renderStageWidgets() {
     } else if (item.type === "days") {
       const todayIso = [cal.year, String(cal.month).padStart(2, "0"), String(cal.day).padStart(2, "0")].join("-");
       const diff = Math.round((Date.parse(item.date) - Date.parse(todayIso)) / 86400000);
-      const label = !Number.isFinite(diff) ? "—" : diff === 0 ? "今天" : `${diff} 天`;
-      card.innerHTML = `<b>${label}</b>`;
+      card.innerHTML = `<b>${!Number.isFinite(diff) ? "—" : diff === 0 ? "今天" : `${diff} 天`}</b>`;
     }
 
     const span = document.createElement("span");
@@ -660,14 +1003,13 @@ function renderStageWidgets() {
     }
     card.appendChild(span);
 
-    // Pointer drag on stage
     card.addEventListener("pointerdown", (ev) => {
       ev.stopPropagation();
       state.selectedWidgetIdx = idx;
       switchTab("widgets");
-      startStageDrag(ev, (nx, ny) => {
-        item.x = Math.round(Math.max(4, Math.min(96, nx * 100)));
-        item.y = Math.round(Math.max(5, Math.min(95, ny * 100)));
+      startStageDrag(ev, `widget:${idx}`, (nx, ny) => {
+        item.x = Number((nx * 100).toFixed(1));
+        item.y = Number((ny * 100).toFixed(1));
         syncAll();
       });
       syncAll();
@@ -680,18 +1022,17 @@ function renderStageWidgets() {
 function syncInspectorControls() {
   const d = state.draft;
   const w = d.wall || {};
-  const l = d.look || DEMO_PRESETS.teio.draft.look;
-  const s = l.skin || DEMO_PRESETS.teio.draft.look.skin;
+  const l = d.look || createBlankThemeDraft().look;
+  const s = l.skin || createBlankThemeDraft().look.skin;
 
-  if (document.activeElement !== $("workNameInput")) {
-    $("workNameInput").value = d.name;
-  }
+  if (document.activeElement !== $("workNameInput")) $("workNameInput").value = d.name;
   for (const k of ["theme", "wall", "widget"]) {
-    const btn = $(k === "theme" ? "kindBtnTheme" : k === "wall" ? "kindBtnWall" : "kindBtnWidget");
-    btn.setAttribute("aria-pressed", String(d.kind === k));
+    $(k === "theme" ? "kindBtnTheme" : k === "wall" ? "kindBtnWall" : "kindBtnWidget").setAttribute(
+      "aria-pressed",
+      String(d.kind === k)
+    );
   }
 
-  // Layout controls
   $("lookDesktopSelect").value = l.desktop;
   $("lookSideSelect").value = l.side;
   $("lookPresetSelect").value = l.preset || "";
@@ -699,23 +1040,15 @@ function syncInspectorControls() {
 
   if (l.parts) {
     for (const p of l.parts) {
-      const vx = $(`partX_${p.id}`);
-      const vy = $(`partY_${p.id}`);
-      const vs = $(`partSize_${p.id}`);
-      const vv = $(`partVis_${p.id}`);
-      if (vx) {
-        vx.value = p.x;
+      if ($(`partX_${p.id}`)) {
+        $(`partX_${p.id}`).value = p.x;
         $(`partXVal_${p.id}`).textContent = p.x.toFixed(3);
-      }
-      if (vy) {
-        vy.value = p.y;
+        $(`partY_${p.id}`).value = p.y;
         $(`partYVal_${p.id}`).textContent = p.y.toFixed(3);
-      }
-      if (vs) {
-        vs.value = p.size;
+        $(`partSize_${p.id}`).value = p.size;
         $(`partSizeVal_${p.id}`).textContent = p.size;
+        $(`partVis_${p.id}`).checked = p.visible;
       }
-      if (vv) vv.checked = p.visible;
     }
   }
 
@@ -727,7 +1060,6 @@ function syncInspectorControls() {
   $("flagShowNames").checked = l.showNames !== "0";
   $("flagShowGuide").checked = l.showGuide !== "0";
 
-  // Wallpaper & Paint controls
   if (d.wall) {
     $("wallSourceSelect").value = w.source;
     $("wallFitSelect").value = w.fit;
@@ -737,22 +1069,20 @@ function syncInspectorControls() {
     $("wallBlurVal").textContent = `${w.blur} px`;
     $("wallSpeedSelect").value = String(w.speed || "1");
 
-    const paintBox = $("paintWallControls");
     const isPaint = w.source === "paint";
-    paintBox.hidden = !isPaint;
-    paintBox.style.display = isPaint ? "flex" : "none";
+    $("paintWallControls").hidden = !isPaint;
+    $("paintWallControls").style.display = isPaint ? "flex" : "none";
     if (isPaint) {
-      $("paintColorAPicker").value = w.a || "#16294a";
-      $("paintColorAText").value = w.a || "#16294a";
-      $("paintColorBPicker").value = w.b || "#e8b278";
-      $("paintColorBText").value = w.b || "#e8b278";
+      $("paintColorAPicker").value = w.a || "#1e3a5f";
+      $("paintColorAText").value = w.a || "#1e3a5f";
+      $("paintColorBPicker").value = w.b || "#e8b48a";
+      $("paintColorBText").value = w.b || "#e8b48a";
       $("paintPatternSelect").value = w.pattern || "hills";
-      $("paintAngleRange").value = w.angle ?? 168;
-      $("paintAngleVal").textContent = `${w.angle ?? 168}°`;
+      $("paintAngleRange").value = w.angle ?? 162;
+      $("paintAngleVal").textContent = `${w.angle ?? 162}°`;
     }
   }
 
-  // FX controls
   $("fxPresetSelect").value = fx.config.preset;
   $("fxCountRange").value = fx.config.count;
   $("fxCountVal").textContent = fx.config.count;
@@ -764,7 +1094,6 @@ function syncInspectorControls() {
   $("fxCameraVal").textContent = `${fx.config.camera}%`;
   $("fxProtectSafeZone").checked = fx.config.protectSafeZone;
 
-  // Skin controls
   $("outerAccentHexVal").textContent = l.accent;
   document.querySelectorAll(".accent-enum-swatch").forEach((b) => {
     b.setAttribute("aria-checked", String(b.dataset.val === l.accent));
@@ -775,14 +1104,11 @@ function syncInspectorControls() {
   if (document.activeElement !== $("skinToneInput")) $("skinToneInput").value = s.tone;
 
   for (const key of Object.keys(SKIN_SPECS.colors)) {
-    const p = $(`skinColorPicker_${key}`);
-    const t = $(`skinColorText_${key}`);
-    if (p) p.value = s[key];
-    if (t && document.activeElement !== t) t.value = s[key];
+    $(`skinColorPicker_${key}`).value = s[key];
+    if (document.activeElement !== $(`skinColorText_${key}`)) $(`skinColorText_${key}`).value = s[key];
   }
   for (const key of Object.keys(SKIN_SPECS.choices)) {
-    const sel = $(`skinChoice_${key}`);
-    if (sel) sel.value = s[key];
+    $(`skinChoice_${key}`).value = s[key];
   }
 
   $("lookGlassRange").value = l.glass;
@@ -802,23 +1128,20 @@ function syncInspectorControls() {
   $("lookSpaceRange").value = l.space;
   $("lookSpaceVal").textContent = l.space;
 
-  // Widgets editor
   syncWidgetsInspector();
-
-  // AI Prompt box
   updateAiPromptPreview();
+  syncViewMenuChecks();
 }
 
 function syncWidgetsInspector() {
   const list = state.draft.items || [];
   const tabs = $("widgetsListTabs");
   tabs.innerHTML = "";
-
   list.forEach((w, idx) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `wf-step-chip${idx === state.selectedWidgetIdx ? " is-active" : ""}`;
-    btn.textContent = `组件 ${idx + 1} · ${w.type}`;
+    btn.textContent = `组件 ${idx + 1}`;
     btn.addEventListener("click", () => {
       state.selectedWidgetIdx = idx;
       syncAll();
@@ -826,23 +1149,12 @@ function syncWidgetsInspector() {
     tabs.appendChild(btn);
   });
 
-  if (state.selectedWidgetIdx >= list.length) {
-    state.selectedWidgetIdx = list.length - 1;
-  }
+  if (state.selectedWidgetIdx >= list.length) state.selectedWidgetIdx = list.length - 1;
   const active = list[state.selectedWidgetIdx];
-  const emptyBox = $("noWidgetPlaceholder");
-  const form = $("widgetFormFields");
-
-  if (!active) {
-    emptyBox.hidden = false;
-    form.hidden = true;
-    form.style.display = "none";
-    return;
-  }
-
-  emptyBox.hidden = true;
-  form.hidden = false;
-  form.style.display = "flex";
+  $("noWidgetPlaceholder").hidden = Boolean(active);
+  $("widgetFormFields").hidden = !active;
+  $("widgetFormFields").style.display = active ? "flex" : "none";
+  if (!active) return;
 
   $("wgTypeSelect").value = active.type;
   $("wgStyleSelect").value = active.style || "soft";
@@ -865,62 +1177,41 @@ function syncWidgetsInspector() {
 function syncValidationAndTelemetry() {
   const report = validateWorkDetailed(state.draft, state.mediaBlob, state.mediaMeta);
 
-  // Topbar validation pill
   const pill = $("validationStatusPill");
-  pill.classList.toggle("is-ok", report.ok);
   pill.classList.toggle("is-err", !report.ok);
-  $("validationStatusText").textContent = report.ok
-    ? `${report.magic.trim()} · 校验通过`
-    : `${report.magic.trim()} · 待修正项`;
+  $("validationStatusText").textContent = report.ok ? "校验通过" : "待完善";
 
-  // Packet diagram
-  $("pktMagic").textContent = `${report.magic.trim()}\\r\\n (8B)`;
-  $("pktLen").textContent = `${report.headerBytes} (4B BE)`;
+  $("pktMagic").textContent = `${report.magic.trim()}\\r\\n`;
+  $("pktLen").textContent = `${report.headerBytes} B`;
   $("pktJson").textContent = `${report.headerBytes} B UTF-8`;
   $("pktBlob").textContent =
-    report.payloadBytes > 0
-      ? `${report.manifest.mime} (${(report.payloadBytes / 1e6).toFixed(2)} MB)`
-      : "无内嵌文件 (0 B)";
-  $("packetTotalReadout").textContent = `总计 ${(report.totalBytes / 1e6).toFixed(2)} MB`;
+    report.payloadBytes > 0 ? `${report.manifest.mime} · ${(report.payloadBytes / 1e6).toFixed(2)} MB` : "0 B";
+  $("packetTotalReadout").textContent = `${(report.totalBytes / 1e6).toFixed(2)} MB`;
 
-  // Checklist
   const ul = $("validationChecklist");
   ul.innerHTML = "";
   for (const c of report.checks) {
     const li = document.createElement("li");
     li.className = `check-item ${c.ok ? "ok" : "err"}`;
-    li.innerHTML = `
-      <div>
-        <div style="font-weight:600;color:var(--ink-primary);">${c.title}</div>
-        <div style="font-size:11.5px;color:var(--ink-secondary);">${c.detail}</div>
-      </div>
-      <span class="tag">${c.ok ? "PASS" : "ERR"}</span>
-    `;
+    li.innerHTML = `<div><strong>${c.title}</strong><div style="color:var(--ink-muted);font-size:11px;">${c.detail}</div></div><span class="tag">${c.ok ? "PASS" : "ERR"}</span>`;
     ul.appendChild(li);
   }
 
-  // Manifest JSON editor
-  if (!state.jsonFocused) {
-    $("manifestJsonEditor").value = JSON.stringify(report.manifest, null, 2);
-  }
+  if (!state.jsonFocused) $("manifestJsonEditor").value = JSON.stringify(report.manifest, null, 2);
 
-  // Bottom Stage Telemetry
   if (state.draft.wall?.source === "paint") {
-    $("telemetryMedia").textContent = `素材: 程序化矢量渐变 (${state.draft.wall.pattern})`;
+    $("telemetryMedia").textContent = `渐变 (${state.draft.wall.pattern})`;
   } else if (state.mediaMeta) {
-    const kindTag = state.mediaMeta.isVideo ? "动态视频" : "静态图像";
-    $("telemetryMedia").textContent = `素材: ${state.mediaMeta.width}×${state.mediaMeta.height} · ${kindTag} (${state.mediaMeta.mime.split("/")[1].toUpperCase()})`;
+    $("telemetryMedia").textContent = `${state.mediaMeta.width}×${state.mediaMeta.height} · ${state.mediaMeta.mime.split("/")[1].toUpperCase()}`;
   } else {
-    $("telemetryMedia").textContent = "素材: 待上传文件";
+    $("telemetryMedia").textContent = "无壁纸素材";
   }
 
   if (state.draft.look?.skin) {
     const cr = contrastRatio(state.draft.look.skin.text, state.draft.look.skin.panel);
-    const grade = cr >= 7 ? "AAA 极佳" : cr >= 4.5 ? "AA 良好" : "偏低";
-    $("telemetryContrast").textContent = `文本对比度: ${cr.toFixed(1)}:1 (${grade})`;
+    $("telemetryContrast").textContent = `对比度 ${cr.toFixed(1)}:1`;
   }
-
-  $("telemetrySize").textContent = `包体容量: ${(report.totalBytes / (1024 * 1024)).toFixed(2)} / 96 MB`;
+  $("telemetrySize").textContent = `${(report.totalBytes / (1024 * 1024)).toFixed(2)} / 96 MB`;
 }
 
 function syncAll() {
@@ -929,21 +1220,24 @@ function syncAll() {
   syncValidationAndTelemetry();
 }
 
-/* ---------- Direct Canvas Dragging for Core Parts ---------- */
-function startStageDrag(startEvent, onMoveNormalized) {
+/* ---------- Dragging with Smart Magnetic Snapping ---------- */
+function startStageDrag(startEvent, excludeKey, onMoveSnapped) {
   startEvent.preventDefault();
-  const stage = $("tbStage");
-  const rect = stage.getBoundingClientRect();
+  const rect = $("tbStage").getBoundingClientRect();
 
   function move(ev) {
-    const nx = (ev.clientX - rect.left) / Math.max(rect.width, 1);
-    const ny = (ev.clientY - rect.top) / Math.max(rect.height, 1);
-    onMoveNormalized(nx, ny);
+    const rawX = Math.max(0.03, Math.min(0.97, (ev.clientX - rect.left) / Math.max(rect.width, 1)));
+    const rawY = Math.max(0.02, Math.min(0.93, (ev.clientY - rect.top) / Math.max(rect.height, 1)));
+    const snapped = computeMagneticSnap(rawX, rawY, excludeKey, ev.altKey);
+    onMoveSnapped(snapped.x, snapped.y);
   }
+
   function up() {
+    clearSnapGuides();
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", up);
   }
+
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", up);
 }
@@ -953,19 +1247,15 @@ function bindStagePartDragging() {
     const el = $(id === "time" ? "partTime" : id === "today" ? "partToday" : "partSearch");
     el.addEventListener("pointerdown", (ev) => {
       if (state.draft.kind !== "theme") return;
-      if (state.draft.look.preset) {
-        state.draft.look.preset = "";
-      }
-      if (state.draft.look.desktop === "classic") {
-        state.draft.look.desktop = "minimal";
-      }
+      if (state.draft.look.preset) state.draft.look.preset = "";
+      if (state.draft.look.desktop === "classic") state.draft.look.desktop = "minimal";
       const part = state.draft.look.parts?.find((p) => p.id === id);
       if (!part) return;
 
       el.classList.add("is-selected");
-      startStageDrag(ev, (nx, ny) => {
-        part.x = Number(Math.max(0.03, Math.min(0.97, nx)).toFixed(3));
-        part.y = Number(Math.max(0.02, Math.min(0.92, ny)).toFixed(3));
+      startStageDrag(ev, `part:${id}`, (nx, ny) => {
+        part.x = Number(nx.toFixed(3));
+        part.y = Number(ny.toFixed(3));
         syncAll();
       });
       window.addEventListener("pointerup", () => el.classList.remove("is-selected"), { once: true });
@@ -973,52 +1263,176 @@ function bindStagePartDragging() {
   }
 }
 
-/* ---------- Tab Navigation ---------- */
+/* ---------- Tabs ---------- */
 function switchTab(tabId) {
   state.activeTab = tabId;
+  if (!state.inspectorOpen) {
+    state.inspectorOpen = true;
+    syncViewMenuChecks();
+  }
   document.querySelectorAll(".insp-tab").forEach((btn) => {
     btn.setAttribute("aria-selected", String(btn.dataset.tab === tabId));
   });
   document.querySelectorAll(".insp-pane").forEach((pane) => {
     pane.classList.toggle("is-active", pane.id === `pane${tabId[0].toUpperCase()}${tabId.slice(1)}`);
   });
-  document.querySelectorAll(".wf-step-chip[data-goto-tab]").forEach((chip) => {
-    chip.classList.toggle("is-active", chip.dataset.gotoTab === tabId);
+}
+
+/* ---------- Top Menu Bar Dropdown Handling ---------- */
+function closeAllMenus() {
+  document.querySelectorAll(".menu-group.is-open").forEach((g) => {
+    g.classList.remove("is-open");
+    g.querySelector(".menu-trigger")?.setAttribute("aria-expanded", "false");
   });
 }
 
-/* ---------- Preset Loading & File Import / Export ---------- */
+function bindMenuBar() {
+  document.querySelectorAll(".menu-group").forEach((group) => {
+    const trigger = group.querySelector(".menu-trigger");
+    trigger.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const wasOpen = group.classList.contains("is-open");
+      closeAllMenus();
+      if (!wasOpen) {
+        group.classList.add("is-open");
+        trigger.setAttribute("aria-expanded", "true");
+      }
+    });
+  });
+
+  window.addEventListener("click", closeAllMenus);
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") {
+      closeAllMenus();
+      $("tutorialModal").hidden = true;
+    }
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "n") {
+      ev.preventDefault();
+      openNewProject(false);
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "o") {
+      ev.preventDefault();
+      $("projectOpenInput").click();
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s" && state.view === "editor") {
+      ev.preventDefault();
+      saveProjectFile();
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "e" && state.view === "editor") {
+      ev.preventDefault();
+      exportTabrariumFile();
+    }
+  });
+
+  document.querySelectorAll("[data-action]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      closeAllMenus();
+      const act = btn.dataset.action;
+      if (act === "new-blank-theme") openNewProject(false);
+      else if (act === "new-gradient-theme") openNewProject(true);
+      else if (act === "new-widget") {
+        openNewProject(true);
+        state.draft.kind = "widget";
+        state.draft.name = "新建桌面组件";
+        state.draft.items = [
+          {
+            type: "note",
+            text: "{{hour < 12 ? '早安' : '你好'}} · {{time}}",
+            dynamic: true,
+            date: "2026-12-31",
+            ink: "#f8fafc",
+            paper: "#0f172a",
+            alpha: 72,
+            scale: 110,
+            x: 50,
+            y: 50,
+            style: "soft",
+            font: "sans",
+            align: "center",
+          },
+        ];
+        state.selectedWidgetIdx = 0;
+        switchTab("widgets");
+        syncAll();
+      } else if (act === "open-project") $("projectOpenInput").click();
+      else if (act === "import-file") $("fileImportInput").click();
+      else if (act === "save-project") saveProjectFile();
+      else if (act === "export-package") exportTabrariumFile();
+      else if (act === "extract-media") extractEmbeddedMedia();
+      else if (act === "go-home") setViewMode("welcome");
+      else if (act === "toggle-snap") {
+        state.snapEnabled = !state.snapEnabled;
+        syncViewMenuChecks();
+        notify(state.snapEnabled ? "已开启拖拽磁吸对齐" : "已关闭拖拽磁吸对齐");
+      } else if (act === "toggle-safezone") {
+        state.showSafeZone = !state.showSafeZone;
+        syncAll();
+      } else if (act === "toggle-pure") {
+        state.pureWallView = !state.pureWallView;
+        syncAll();
+      } else if (act === "toggle-inspector") {
+        state.inspectorOpen = !state.inspectorOpen;
+        syncViewMenuChecks();
+      } else if (act === "toggle-ui-theme") {
+        state.uiTheme = state.uiTheme === "dark" ? "light" : "dark";
+        localStorage.setItem(THEME_STORAGE_KEY, state.uiTheme);
+        applyUiTheme();
+      } else if (act === "load-demo") loadDemoPreset(btn.dataset.demo);
+      else if (act === "open-tutorial") $("tutorialModal").hidden = false;
+      else if (act === "copy-agent-prompt") {
+        navigator.clipboard?.writeText(buildUniversalAgentPrompt(state.draft.name));
+        notify("已复制 AI 全流程制作提示词");
+      } else if (act === "open-protocol-tab") {
+        if (state.view !== "editor") openNewProject(false);
+        switchTab("protocol");
+      }
+    });
+  });
+}
+
+/* ---------- Project Open / Demo Load / File Import ---------- */
+async function openNewProject(useGradient = false) {
+  state.draft = createBlankThemeDraft(useGradient);
+  state.selectedWidgetIdx = -1;
+  fx.setConfig({ preset: "none" });
+  await setMediaBlob(null);
+  setViewMode("editor");
+  switchTab(useGradient ? "skin" : "media");
+  notify(useGradient ? "已创建渐变壁纸主题" : "已创建空白主题，拖入图片或视频即可开始");
+}
+
 async function loadDemoPreset(key) {
   const preset = DEMO_PRESETS[key];
   if (!preset) return;
   state.draft = structuredClone(preset.draft);
   state.selectedWidgetIdx = state.draft.items.length ? 0 : -1;
-
   $("aiSubjectInput").value = preset.aiSubject;
   $("aiStyleSelect").value = preset.aiStyle;
   $("aiMoodSelect").value = preset.aiMood;
   fx.setConfig({ preset: preset.fxPreset });
 
+  setViewMode("editor");
   if (preset.assetUrl) {
     try {
       const resp = await fetch(preset.assetUrl);
-      const rawBlob = await resp.blob();
-      const typedBlob = rawBlob.slice(0, rawBlob.size, preset.assetMime);
-      await setMediaBlob(typedBlob);
-      notify(`已载入示范工程「${state.draft.name}」`);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const raw = await resp.blob();
+      await setMediaBlob(raw.slice(0, raw.size, preset.assetMime));
     } catch (err) {
-      notify(`载入示范壁纸失败: ${err.message}`);
+      notify(`载入示范壁纸失败：${err.message}`);
       syncAll();
     }
   } else {
     await setMediaBlob(null);
-    notify(`已载入程序化渐变示范「${state.draft.name}」`);
   }
+  saveRecentEntry(state.draft.name, state.draft.kind);
+  notify(`已打开示范工程「${state.draft.name}」`);
 }
 
 async function handleIncomingFile(file) {
   if (!file) return;
   try {
+    if (/\.tabrariumproj$/i.test(file.name)) {
+      await openProjectFile(file);
+      return;
+    }
     if (/\.tabrarium$/i.test(file.name)) {
       const unpacked = await unpackTabrarium(file);
       const d = unpacked.data;
@@ -1026,35 +1440,36 @@ async function handleIncomingFile(file) {
         kind: d.kind,
         name: d.name,
         ...(d.wall ? { wall: d.wall } : {}),
-        ...(d.items ? { items: d.items } : { items: [] }),
+        items: Array.isArray(d.items) ? d.items : [],
         ...(d.look ? { look: d.look } : {}),
       };
-      // Ensure skin exists if switching to custom in editor
       if (state.draft.kind === "theme" && !state.draft.look.skin) {
         state.draft.look.surface = "custom";
-        state.draft.look.skin = structuredClone(DEMO_PRESETS.teio.draft.look.skin);
+        state.draft.look.skin = createBlankThemeDraft().look.skin;
       }
-      // If unpacked file is already a dynamic video wallpaper, disable extra canvas FX overlay by default
-      if (unpacked.mediaMeta?.isVideo) {
-        fx.setConfig({ preset: "none" });
-      }
+      if (unpacked.mediaMeta?.isVideo) fx.setConfig({ preset: "none" });
       await setMediaBlob(unpacked.blob);
-      notify(`成功拆包 ${unpacked.signature} 作品「${d.name}」`);
-    } else {
-      // Raw image or video import
-      if (state.draft.kind === "widget") {
-        state.draft.kind = "theme";
-        state.draft.look = state.draft.look || structuredClone(DEMO_PRESETS.teio.draft.look);
-      }
-      state.draft.wall = state.draft.wall || { source: "file", fit: "cover", bright: 100, blur: 0, speed: "1" };
-      state.draft.wall.source = "file";
-      await setMediaBlob(file);
-      if (file.type.startsWith("video/")) {
-        fx.setConfig({ preset: "none" });
-      }
-      runSmartPaletteExtraction(false);
-      notify(`已载入壁纸素材 ${file.name} 并智能匹配印象配色`);
+      setViewMode("editor");
+      saveRecentEntry(state.draft.name, state.draft.kind);
+      notify(`成功拆包 ${unpacked.signature}「${d.name}」`);
+      return;
     }
+
+    // Raw image / video file
+    if (state.view !== "editor") {
+      state.draft = createBlankThemeDraft(false);
+    }
+    if (state.draft.kind === "widget") {
+      state.draft.kind = "theme";
+      state.draft.look = createBlankThemeDraft().look;
+    }
+    state.draft.wall = state.draft.wall || { source: "file", fit: "cover", bright: 100, blur: 0, speed: "1" };
+    state.draft.wall.source = "file";
+    await setMediaBlob(file);
+    if (file.type.startsWith("video/")) fx.setConfig({ preset: "none" });
+    setViewMode("editor");
+    runSmartPaletteExtraction(false);
+    notify(`已载入素材「${file.name}」并自动匹配 6 色皮肤`);
   } catch (err) {
     notify(`导入失败：${err.message}`);
   }
@@ -1063,85 +1478,63 @@ async function handleIncomingFile(file) {
 function runSmartPaletteExtraction(showToast = true) {
   const src = getActiveDrawableSource();
   if (!src) {
-    if (showToast) notify("请先载入一张壁纸或启用渐变背景");
+    if (showToast) notify("请先导入壁纸或切换为渐变背景");
     return;
   }
   if (!state.draft.look) return;
-
   const result = extractPaletteFromSource(src, state.draft.look.side);
   Object.assign(state.draft.look.skin, result.skin);
   state.draft.look.accent = result.outerAccent;
   state.draft.look.tone = result.tone;
   syncAll();
-
   if (showToast) {
-    const sideNote =
-      result.recommendedSide !== state.draft.look.side
-        ? `（提示：画面 ${result.recommendedSide === "left" ? "左侧" : "右侧"} 留白更干净）`
-        : "";
-    notify(`已提取 6 色皮肤 · 对比度 ${result.contrast}:1 · 外层枚举自动锁定 ${result.outerAccent}${sideNote}`);
+    notify(`已提取 6 色皮肤 · 对比度 ${result.contrast}:1 · 枚举锁定 ${result.outerAccent}`);
   }
 }
 
 async function bakeDynamicVideoIntoTheme() {
   if (state.isRecording) return;
   const src = getActiveDrawableSource();
-  if (!src) {
-    notify("请先选择一张底图或开启程序化渐变壁纸");
-    return;
-  }
-  if (!fx.isActive()) {
-    notify("请先选择一个动态粒子意象预设（当前为关闭状态）");
-    return;
-  }
+  if (!src) return notify("请先载入底图或使用渐变壁纸");
+  if (!fx.isActive()) return notify("请先选择一个动态特效预设");
 
   const [wStr, hStr] = $("fxResSelect").value.split("x");
-  const width = Number(wStr);
-  const height = Number(hStr);
   fx.setConfig({ loopSeconds: Number($("fxDurationSelect").value) });
 
   state.isRecording = true;
-  const wrap = $("fxRecordProgressWrap");
-  const bar = $("fxRecordBarFill");
-  const pctText = $("fxRecordPercent");
-  const btn = $("btnBakeDynamicVideo");
-
-  wrap.hidden = false;
-  wrap.style.display = "flex";
-  btn.disabled = true;
+  $("fxRecordProgressWrap").hidden = false;
+  $("fxRecordProgressWrap").style.display = "flex";
+  $("btnBakeDynamicVideo").disabled = true;
 
   try {
     const videoBlob = await fx.recordSeamlessVideo({
       sourceDrawable: src,
       wallFilter: state.draft.wall,
-      width,
-      height,
+      width: Number(wStr),
+      height: Number(hStr),
       fps: 30,
       onProgress: (ratio, frame, total) => {
         const pct = Math.round(ratio * 100);
-        bar.style.width = `${pct}%`;
-        pctText.textContent = `${pct}% (${frame}/${total}帧)`;
+        $("fxRecordBarFill").style.width = `${pct}%`;
+        $("fxRecordPercent").textContent = `${pct}% (${frame}/${total})`;
       },
     });
-
     state.draft.wall.source = "file";
-    // Reset wall filter to neutral because filter was baked cleanly into video frames
     state.draft.wall.bright = 100;
     state.draft.wall.blur = 0;
-    // Turn off live FX overlay so it doesn't double-render on top of the baked video!
     fx.setConfig({ preset: "none" });
     await setMediaBlob(videoBlob);
-    notify(`动态壁纸烘培完成 (${videoBlob.type} · ${(videoBlob.size / 1e6).toFixed(2)} MB)，已装入主题！`);
+    notify(`烘培完成 (${videoBlob.type} · ${(videoBlob.size / 1e6).toFixed(2)} MB)`);
   } catch (err) {
-    notify(`烘培视频失败：${err.message}`);
+    notify(`烘培失败：${err.message}`);
   } finally {
     state.isRecording = false;
-    btn.disabled = false;
+    $("btnBakeDynamicVideo").disabled = false;
     setTimeout(() => {
-      wrap.hidden = true;
-      wrap.style.display = "none";
-      bar.style.width = "0%";
-    }, 1200);
+      $("fxRecordProgressWrap").hidden = true;
+      $("fxRecordProgressWrap").style.display = "none";
+      $("fxRecordBarFill").style.width = "0%";
+    }, 1000);
   }
 }
 
@@ -1155,120 +1548,101 @@ async function exportTabrariumFile() {
     a.download = `${safeName}.tabrarium`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 25000);
-    notify(`已打包下载「${safeName}.tabrarium」(${(blob.size / 1e6).toFixed(2)} MB)`);
+    saveRecentEntry(state.draft.name, state.draft.kind);
+    notify(`已导出「${safeName}.tabrarium」(${(blob.size / 1e6).toFixed(2)} MB)`);
   } catch (err) {
     switchTab("protocol");
     notify(err.message);
   }
 }
 
+function extractEmbeddedMedia() {
+  if (!state.mediaBlob) return notify("当前工程没有内嵌壁纸素材");
+  const ext = state.mediaBlob.type.split("/")[1]?.replace("jpeg", "jpg") || "bin";
+  const safeName = (state.draft.name || "wallpaper").replace(/[\\/:*?"<>|]/g, "-");
+  const url = URL.createObjectURL(state.mediaBlob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${safeName}.${ext}`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 15000);
+}
+
 function updateAiPromptPreview() {
-  const prompt = buildWallpaperPrompt({
+  $("aiPromptOutput").value = buildWallpaperPrompt({
     subject: $("aiSubjectInput").value,
     style: $("aiStyleSelect").value,
     mood: $("aiMoodSelect").value,
     side: state.draft.look?.side || "left",
   });
-  $("aiPromptOutput").value = prompt;
 }
 
-/* ---------- 60fps Live FX Animation Loop ---------- */
+/* ---------- 60fps FX Loop ---------- */
 function startLiveFxLoop() {
   const canvas = $("tbFxCanvas");
   const ctx = canvas.getContext("2d");
 
   function frame(nowMs) {
-    const rect = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const targetW = Math.max(1, Math.floor(rect.width * dpr));
-    const targetH = Math.max(1, Math.floor(rect.height * dpr));
-    if (canvas.width !== targetW || canvas.height !== targetH) {
-      canvas.width = targetW;
-      canvas.height = targetH;
-    }
-
-    const loopMs = Math.max(4, Number(fx.config.loopSeconds || 10)) * 1000;
-    const tn = (nowMs % loopMs) / loopMs;
-
-    if (fx.isActive() && state.draft.kind !== "widget") {
+    if (state.view === "editor" && fx.isActive() && state.draft.kind !== "widget") {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const tw = Math.max(1, Math.floor(rect.width * dpr));
+      const th = Math.max(1, Math.floor(rect.height * dpr));
+      if (canvas.width !== tw || canvas.height !== th) {
+        canvas.width = tw;
+        canvas.height = th;
+      }
+      const loopMs = Math.max(4, Number(fx.config.loopSeconds || 10)) * 1000;
+      const tn = (nowMs % loopMs) / loopMs;
       fx.renderFrame(ctx, canvas.width, canvas.height, tn, null, null);
-      // Subtle camera float on underlying static media layer
       const camAmp = (Number(fx.config.camera || 0) / 100) * 1.4;
       const tau = Math.PI * 2 * tn;
       $("tbMediaLayer").style.transform =
         camAmp > 0
           ? `scale(${(1 + camAmp * 0.015).toFixed(4)}) translate(${(Math.sin(tau) * camAmp * 0.45).toFixed(2)}%, ${(Math.cos(tau) * camAmp * 0.35).toFixed(2)}%)`
           : "none";
-    } else {
+    } else if (canvas.width > 0) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       $("tbMediaLayer").style.transform = "none";
     }
-
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 }
 
-/* ---------- Event Wiring ---------- */
-function bindAllEvents() {
-  // Tabs & Breadcrumbs
-  document.querySelectorAll(".insp-tab").forEach((btn) => {
-    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+/* ---------- Bind All UI Events ---------- */
+function bindEvents() {
+  $("brandHomeBtn").addEventListener("click", () => setViewMode("welcome"));
+  $("welcomeNewBlank").addEventListener("click", () => openNewProject(false));
+  $("welcomeOpenFile").addEventListener("click", () => $("fileImportInput").click());
+  $("welcomeOpenGradient").addEventListener("click", () => openNewProject(true));
+  document.querySelectorAll("[data-welcome-demo]").forEach((b) => {
+    b.addEventListener("click", () => loadDemoPreset(b.dataset.welcomeDemo));
   });
-  document.querySelectorAll(".wf-step-chip[data-goto-tab]").forEach((chip) => {
-    chip.addEventListener("click", () => switchTab(chip.dataset.gotoTab));
+
+  $("closeTutorialBtn").addEventListener("click", () => ($("tutorialModal").hidden = true));
+  $("tutorialModal").addEventListener("click", (e) => {
+    if (e.target === $("tutorialModal")) $("tutorialModal").hidden = true;
   });
-  $("validationStatusPill").addEventListener("click", () => switchTab("protocol"));
 
-  // Topbar Project Name & Kind
-  $("workNameInput").addEventListener("input", (e) => {
-    state.draft.name = e.target.value;
-    syncValidationAndTelemetry();
-  });
-  for (const [id, kind] of [
-    ["kindBtnTheme", "theme"],
-    ["kindBtnWall", "wall"],
-    ["kindBtnWidget", "widget"],
-  ]) {
-    $(id).addEventListener("click", () => {
-      state.draft.kind = kind;
-      if (kind === "widget" && (!state.draft.items || !state.draft.items.length)) {
-        state.draft.items = [
-          {
-            type: "note",
-            text: "{{hour < 12 ? '早安' : '你好'}} · {{time}}",
-            dynamic: true,
-            date: "2026-12-31",
-            ink: "#ffe7a3",
-            paper: "#0d1836",
-            alpha: 72,
-            scale: 115,
-            x: 50,
-            y: 50,
-            style: "soft",
-            font: "sans",
-            align: "center",
-          },
-        ];
-        state.selectedWidgetIdx = 0;
-        switchTab("widgets");
-      }
-      if (kind === "theme" && !state.draft.look) {
-        state.draft.look = structuredClone(DEMO_PRESETS.teio.draft.look);
-      }
-      syncAll();
-    });
-  }
-
-  // Demo Presets
-  $("demoPresetSelect").addEventListener("change", (e) => loadDemoPreset(e.target.value));
-
-  // File Import & Drag-and-Drop
-  $("btnImportFile").addEventListener("click", () => $("fileImportInput").click());
-  $("btnUploadMediaPane").addEventListener("click", () => $("fileImportInput").click());
+  // File Inputs & Global Drag-Drop
   $("fileImportInput").addEventListener("change", (e) => {
     if (e.target.files?.[0]) handleIncomingFile(e.target.files[0]);
     e.target.value = "";
+  });
+  $("mediaOnlyInput").addEventListener("change", (e) => {
+    if (e.target.files?.[0]) handleIncomingFile(e.target.files[0]);
+    e.target.value = "";
+  });
+  $("projectOpenInput").addEventListener("change", (e) => {
+    if (e.target.files?.[0]) openProjectFile(e.target.files[0]);
+    e.target.value = "";
+  });
+
+  $("btnBlankUploadMedia").addEventListener("click", () => $("mediaOnlyInput").click());
+  $("btnBlankUseGradient").addEventListener("click", () => {
+    state.draft.wall = createBlankThemeDraft(true).wall;
+    syncAll();
   });
 
   window.addEventListener("dragover", (e) => {
@@ -1284,21 +1658,67 @@ function bindAllEvents() {
     if (e.dataTransfer?.files?.[0]) handleIncomingFile(e.dataTransfer.files[0]);
   });
 
-  // Stage Footer Toggles
-  $("btnToggleSafezone").addEventListener("click", (e) => {
-    state.showSafeZone = !state.showSafeZone;
-    e.currentTarget.setAttribute("aria-pressed", String(state.showSafeZone));
-    syncStageVisuals();
+  // Tabs & Topbar
+  document.querySelectorAll(".insp-tab").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
-  $("btnTogglePureWall").addEventListener("click", (e) => {
+  $("validationStatusPill").addEventListener("click", () => switchTab("protocol"));
+  $("btnExportPackage").addEventListener("click", exportTabrariumFile);
+  $("workNameInput").addEventListener("input", (e) => {
+    state.draft.name = e.target.value;
+    syncValidationAndTelemetry();
+  });
+  for (const [id, kind] of [
+    ["kindBtnTheme", "theme"],
+    ["kindBtnWall", "wall"],
+    ["kindBtnWidget", "widget"],
+  ]) {
+    $(id).addEventListener("click", () => {
+      state.draft.kind = kind;
+      if (kind === "widget" && !state.draft.items?.length) {
+        state.draft.items = [
+          {
+            type: "note",
+            text: "{{hour < 12 ? '早安' : '你好'}} · {{time}}",
+            dynamic: true,
+            date: "2026-12-31",
+            ink: "#f8fafc",
+            paper: "#0f172a",
+            alpha: 72,
+            scale: 110,
+            x: 50,
+            y: 50,
+            style: "soft",
+            font: "sans",
+            align: "center",
+          },
+        ];
+        state.selectedWidgetIdx = 0;
+        switchTab("widgets");
+      }
+      if (kind === "theme" && !state.draft.look) state.draft.look = createBlankThemeDraft().look;
+      syncAll();
+    });
+  }
+
+  // Stage Status Bar Toggles
+  $("btnToggleSnap").addEventListener("click", () => {
+    state.snapEnabled = !state.snapEnabled;
+    syncViewMenuChecks();
+    notify(state.snapEnabled ? "磁吸对齐已开启" : "磁吸对齐已关闭");
+  });
+  $("btnToggleSafezone").addEventListener("click", () => {
+    state.showSafeZone = !state.showSafeZone;
+    syncAll();
+  });
+  $("btnTogglePureWall").addEventListener("click", () => {
     state.pureWallView = !state.pureWallView;
-    e.currentTarget.setAttribute("aria-pressed", String(state.pureWallView));
-    syncStageVisuals();
+    syncAll();
   });
   $("btnAutoExtractStage").addEventListener("click", () => runSmartPaletteExtraction(true));
   $("btnAutoPaletteInspector").addEventListener("click", () => runSmartPaletteExtraction(true));
 
-  // Layout Pane
+  // Layout Controls
   $("lookDesktopSelect").addEventListener("change", (e) => {
     state.draft.look.desktop = e.target.value;
     if (state.draft.look.preset && THEME_KITS[state.draft.look.preset]?.mode !== e.target.value) {
@@ -1313,9 +1733,7 @@ function bindAllEvents() {
   $("lookPresetSelect").addEventListener("change", (e) => {
     const val = e.target.value;
     state.draft.look.preset = val;
-    if (val && THEME_KITS[val]) {
-      state.draft.look.desktop = THEME_KITS[val].mode;
-    }
+    if (val && THEME_KITS[val]) state.draft.look.desktop = THEME_KITS[val].mode;
     syncAll();
   });
   $("btnSnapGoldenLayout").addEventListener("click", () => {
@@ -1328,92 +1746,68 @@ function bindAllEvents() {
       { id: "search", x: targetX, y: 0.302, size: 54, visible: true },
     ];
     state.showSafeZone = true;
-    $("btnToggleSafezone").setAttribute("aria-pressed", "true");
     syncAll();
-    notify(`已对齐至${state.draft.look.side === "right" ? "右侧" : "左侧"} UI 黄金留白标准坐标`);
+    notify(`已对齐至${state.draft.look.side === "right" ? "右侧" : "左侧"}留白位`);
   });
 
-  for (const [id, key, invert] of [
-    ["flagShowClock", "showClock", false],
-    ["flagShowDate", "showDate", false],
-    ["flagShowQuery", "showQuery", false],
-    ["flagHideDock", "hideDock", true],
-    ["flagShowGlass", "showGlass", false],
-    ["flagShowNames", "showNames", false],
-    ["flagShowGuide", "showGuide", false],
+  for (const [id, key] of [
+    ["flagShowClock", "showClock"],
+    ["flagShowDate", "showDate"],
+    ["flagShowQuery", "showQuery"],
+    ["flagHideDock", "hideDock"],
+    ["flagShowGlass", "showGlass"],
+    ["flagShowNames", "showNames"],
+    ["flagShowGuide", "showGuide"],
   ]) {
     $(id).addEventListener("change", (e) => {
-      const on = e.target.checked;
-      state.draft.look[key] = invert ? (on ? "1" : "0") : on ? "1" : "0";
+      state.draft.look[key] = e.target.checked ? "1" : "0";
       syncAll();
     });
   }
 
-  // AI Prompt Generator
   for (const id of ["aiSubjectInput", "aiStyleSelect", "aiMoodSelect"]) {
     $(id).addEventListener("input", updateAiPromptPreview);
     $(id).addEventListener("change", updateAiPromptPreview);
   }
   $("btnCopyImagePrompt").addEventListener("click", () => {
     navigator.clipboard?.writeText($("aiPromptOutput").value);
-    notify("已复制 16:9 黄金留白生图提示词");
+    notify("已复制 16:9 生图提示词");
   });
   $("btnCopyAgentPrompt").addEventListener("click", () => {
-    const full = buildUniversalAgentPrompt($("aiSubjectInput").value);
-    navigator.clipboard?.writeText(full);
-    notify("已复制含 look.accent 枚举锁补丁的 AI 全流程打包提示词");
+    navigator.clipboard?.writeText(buildUniversalAgentPrompt($("aiSubjectInput").value));
+    notify("已复制全流程 AI 制作提示词");
   });
 
-  // Media & Dynamic FX Pane
+  // Media & FX
+  $("btnUploadMediaPane").addEventListener("click", () => $("mediaOnlyInput").click());
   $("wallSourceSelect").addEventListener("change", (e) => {
     state.draft.wall.source = e.target.value;
     if (e.target.value === "paint") {
-      state.draft.wall.a = state.draft.wall.a || "#16294a";
-      state.draft.wall.b = state.draft.wall.b || "#e8b278";
-      state.draft.wall.angle = state.draft.wall.angle ?? 168;
+      state.draft.wall.a = state.draft.wall.a || "#1e3a5f";
+      state.draft.wall.b = state.draft.wall.b || "#e8b48a";
+      state.draft.wall.angle = state.draft.wall.angle ?? 162;
       state.draft.wall.pattern = state.draft.wall.pattern || "hills";
     }
     syncAll();
   });
-  $("wallFitSelect").addEventListener("change", (e) => {
-    state.draft.wall.fit = e.target.value;
-    syncAll();
-  });
-  $("wallBrightRange").addEventListener("input", (e) => {
-    state.draft.wall.bright = Number(e.target.value);
-    syncAll();
-  });
-  $("wallBlurRange").addEventListener("input", (e) => {
-    state.draft.wall.blur = Number(e.target.value);
-    syncAll();
-  });
-  $("wallSpeedSelect").addEventListener("change", (e) => {
-    state.draft.wall.speed = e.target.value;
-    syncAll();
-  });
+  $("wallFitSelect").addEventListener("change", (e) => ((state.draft.wall.fit = e.target.value), syncAll()));
+  $("wallBrightRange").addEventListener("input", (e) => ((state.draft.wall.bright = Number(e.target.value)), syncAll()));
+  $("wallBlurRange").addEventListener("input", (e) => ((state.draft.wall.blur = Number(e.target.value)), syncAll()));
+  $("wallSpeedSelect").addEventListener("change", (e) => ((state.draft.wall.speed = e.target.value), syncAll()));
 
-  for (const [pickerId, textId, prop] of [
+  for (const [pId, tId, prop] of [
     ["paintColorAPicker", "paintColorAText", "a"],
     ["paintColorBPicker", "paintColorBText", "b"],
   ]) {
-    $(pickerId).addEventListener("input", (e) => {
-      state.draft.wall[prop] = e.target.value.toLowerCase();
-      syncAll();
-    });
-    $(textId).addEventListener("change", (e) => {
+    $(pId).addEventListener("input", (e) => ((state.draft.wall[prop] = e.target.value.toLowerCase()), syncAll()));
+    $(tId).addEventListener("change", (e) => {
       const v = e.target.value.trim().toLowerCase();
       if (/^#[a-f0-9]{6}$/.test(v)) state.draft.wall[prop] = v;
       syncAll();
     });
   }
-  $("paintPatternSelect").addEventListener("change", (e) => {
-    state.draft.wall.pattern = e.target.value;
-    syncAll();
-  });
-  $("paintAngleRange").addEventListener("input", (e) => {
-    state.draft.wall.angle = Number(e.target.value);
-    syncAll();
-  });
+  $("paintPatternSelect").addEventListener("change", (e) => ((state.draft.wall.pattern = e.target.value), syncAll()));
+  $("paintAngleRange").addEventListener("input", (e) => ((state.draft.wall.angle = Number(e.target.value)), syncAll()));
 
   $("fxPresetSelect").addEventListener("change", (e) => {
     fx.setConfig({ preset: e.target.value });
@@ -1430,15 +1824,11 @@ function bindAllEvents() {
       syncInspectorControls();
     });
   }
-  $("fxProtectSafeZone").addEventListener("change", (e) => {
-    fx.setConfig({ protectSafeZone: e.target.checked });
-  });
-  $("fxDurationSelect").addEventListener("change", (e) => {
-    fx.setConfig({ loopSeconds: Number(e.target.value) });
-  });
+  $("fxProtectSafeZone").addEventListener("change", (e) => fx.setConfig({ protectSafeZone: e.target.checked }));
+  $("fxDurationSelect").addEventListener("change", (e) => fx.setConfig({ loopSeconds: Number(e.target.value) }));
   $("btnBakeDynamicVideo").addEventListener("click", bakeDynamicVideoIntoTheme);
 
-  // Skin Pane
+  // Skin
   for (const [id, prop] of [
     ["skinNameInput", "name"],
     ["skinPaletteInput", "palette"],
@@ -1460,30 +1850,26 @@ function bindAllEvents() {
     ["skinDensityRange", "skin", "density"],
   ]) {
     $(id).addEventListener("input", (e) => {
-      const target = objKey === "skin" ? state.draft.look.skin : state.draft.look;
-      target[prop] = Number(e.target.value);
+      (objKey === "skin" ? state.draft.look.skin : state.draft.look)[prop] = Number(e.target.value);
       syncAll();
     });
   }
 
-  // Widgets Pane
+  // Widgets
   $("btnAddWidget").addEventListener("click", () => {
     state.draft.items = state.draft.items || [];
-    if (state.draft.items.length >= 6) {
-      notify("Tabrarium 桌面最多容纳 6 个工坊组件");
-      return;
-    }
+    if (state.draft.items.length >= 6) return notify("最多容纳 6 个组件");
     const skin = state.draft.look?.skin;
     state.draft.items.push({
       type: "note",
-      text: "{{hour < 12 ? '早安，训练员' : '向着奇迹飞跃'}} · {{time}}",
+      text: "{{hour < 12 ? '早安' : '你好'}} · {{time}}",
       dynamic: true,
       date: "2026-12-31",
-      ink: skin?.clock || "#ffe7a3",
-      paper: skin?.panel || "#0d1836",
+      ink: skin?.clock || "#f8fafc",
+      paper: skin?.panel || "#0f172a",
       alpha: 68,
       scale: 100,
-      x: 22,
+      x: 24,
       y: 52 + state.draft.items.length * 8,
       style: "soft",
       font: "sans",
@@ -1493,34 +1879,17 @@ function bindAllEvents() {
     state.selectedWidgetIdx = state.draft.items.length - 1;
     syncAll();
   });
-
   $("btnDeleteWidget").addEventListener("click", () => {
-    if (state.draft.kind === "widget" && state.draft.items.length <= 1) {
-      notify("独立「组件」类型作品必须保留 1 个组件");
-      return;
-    }
+    if (state.draft.kind === "widget" && state.draft.items.length <= 1) return notify("组件作品至少保留 1 个");
     if (state.selectedWidgetIdx >= 0) {
       state.draft.items.splice(state.selectedWidgetIdx, 1);
       state.selectedWidgetIdx = Math.max(-1, state.draft.items.length - 1);
       syncAll();
     }
   });
-
   const activeWidget = () => state.draft.items?.[state.selectedWidgetIdx];
-  $("wgTypeSelect").addEventListener("change", (e) => {
-    const w = activeWidget();
-    if (w) {
-      w.type = e.target.value;
-      syncAll();
-    }
-  });
-  $("wgStyleSelect").addEventListener("change", (e) => {
-    const w = activeWidget();
-    if (w) {
-      w.style = e.target.value;
-      syncAll();
-    }
-  });
+  $("wgTypeSelect").addEventListener("change", (e) => activeWidget() && ((activeWidget().type = e.target.value), syncAll()));
+  $("wgStyleSelect").addEventListener("change", (e) => activeWidget() && ((activeWidget().style = e.target.value), syncAll()));
   $("wgTextInput").addEventListener("input", (e) => {
     const w = activeWidget();
     if (w) {
@@ -1534,44 +1903,19 @@ function bindAllEvents() {
     chip.addEventListener("click", () => {
       const w = activeWidget();
       if (!w) return;
-      const input = $("wgTextInput");
-      w.text = (w.text + " " + chip.dataset.insert).trim().slice(0, 180);
-      input.value = w.text;
+      w.text = `${w.text} ${chip.dataset.insert}`.trim().slice(0, 180);
+      $("wgTextInput").value = w.text;
       syncAll();
     });
   });
-  $("wgDateInput").addEventListener("change", (e) => {
-    const w = activeWidget();
-    if (w) {
-      w.date = e.target.value;
-      syncAll();
-    }
-  });
-  $("wgFontSelect").addEventListener("change", (e) => {
-    const w = activeWidget();
-    if (w) {
-      w.font = e.target.value;
-      syncAll();
-    }
-  });
-  $("wgPeriodSelect").addEventListener("change", (e) => {
-    const w = activeWidget();
-    if (w) {
-      w.period = e.target.value;
-      syncAll();
-    }
-  });
+  $("wgDateInput").addEventListener("change", (e) => activeWidget() && ((activeWidget().date = e.target.value), syncAll()));
+  $("wgFontSelect").addEventListener("change", (e) => activeWidget() && ((activeWidget().font = e.target.value), syncAll()));
+  $("wgPeriodSelect").addEventListener("change", (e) => activeWidget() && ((activeWidget().period = e.target.value), syncAll()));
   for (const [pId, tId, prop] of [
     ["wgInkPicker", "wgInkText", "ink"],
     ["wgPaperPicker", "wgPaperText", "paper"],
   ]) {
-    $(pId).addEventListener("input", (e) => {
-      const w = activeWidget();
-      if (w) {
-        w[prop] = e.target.value.toLowerCase();
-        syncAll();
-      }
-    });
+    $(pId).addEventListener("input", (e) => activeWidget() && ((activeWidget()[prop] = e.target.value.toLowerCase()), syncAll()));
     $(tId).addEventListener("change", (e) => {
       const w = activeWidget();
       const v = e.target.value.trim().toLowerCase();
@@ -1584,26 +1928,16 @@ function bindAllEvents() {
     ["wgScaleRange", "scale"],
     ["wgTiltRange", "tilt"],
   ]) {
-    $(id).addEventListener("input", (e) => {
-      const w = activeWidget();
-      if (w) {
-        w[prop] = Number(e.target.value);
-        syncAll();
-      }
-    });
+    $(id).addEventListener("input", (e) => activeWidget() && ((activeWidget()[prop] = Number(e.target.value)), syncAll()));
   }
 
-  // Protocol & Export Pane
+  // Protocol / Export
   const jsonEd = $("manifestJsonEditor");
-  jsonEd.addEventListener("focus", () => {
-    state.jsonFocused = true;
-  });
-  jsonEd.addEventListener("blur", () => {
-    state.jsonFocused = false;
-  });
+  jsonEd.addEventListener("focus", () => (state.jsonFocused = true));
+  jsonEd.addEventListener("blur", () => (state.jsonFocused = false));
   $("btnCopyManifestJson").addEventListener("click", () => {
     navigator.clipboard?.writeText(jsonEd.value);
-    notify("已复制作品清单 JSON");
+    notify("已复制 JSON");
   });
   $("btnApplyManifestJson").addEventListener("click", () => {
     try {
@@ -1617,39 +1951,28 @@ function bindAllEvents() {
       };
       state.jsonFocused = false;
       syncAll();
-      notify("JSON 修改已同步应用至画布！");
+      notify("已应用 JSON");
     } catch (err) {
-      notify(`JSON 语法解析错误：${err.message}`);
+      notify(`JSON 错误：${err.message}`);
     }
   });
-
-  $("btnExportPackage").addEventListener("click", exportTabrariumFile);
+  $("btnSaveProjectBottom").addEventListener("click", saveProjectFile);
   $("btnExportPackageBottom").addEventListener("click", exportTabrariumFile);
-  $("btnExtractRawMedia").addEventListener("click", () => {
-    if (!state.mediaBlob) {
-      notify("当前作品未包含内嵌图片或视频文件");
-      return;
-    }
-    const ext = state.mediaBlob.type.split("/")[1]?.replace("jpeg", "jpg") || "bin";
-    const safeName = (state.draft.name || "wallpaper").replace(/[\\/:*?"<>|]/g, "-");
-    const url = URL.createObjectURL(state.mediaBlob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${safeName}-wallpaper.${ext}`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 15000);
-    notify(`已导出独立媒体文件 ${safeName}-wallpaper.${ext}`);
-  });
+  $("btnExtractRawMedia").addEventListener("click", extractEmbeddedMedia);
 }
 
-/* ---------- Boot ---------- */
-async function boot() {
+/* ---------- Boot to Clean Welcome View ---------- */
+function boot() {
+  applyUiTheme();
   initDynamicForms();
+  bindMenuBar();
   bindStagePartDragging();
-  bindAllEvents();
+  bindEvents();
   startLiveFxLoop();
-  await loadDemoPreset("teio");
-  setInterval(() => syncStageVisuals(), 20000);
+  setViewMode("welcome");
+  setInterval(() => {
+    if (state.view === "editor") syncStageVisuals();
+  }, 20000);
 }
 
 boot();
