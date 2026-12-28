@@ -26,16 +26,16 @@ import {
   validateWorkDetailed,
   packTabrarium,
   unpackTabrarium,
-} from "./tabrarium-protocol.js?v=dock4";
+} from "./tabrarium-protocol.js?v=portal5";
 
 import {
   contrastRatio,
   extractPaletteFromSource,
   buildWallpaperPrompt,
   buildUniversalAgentPrompt,
-} from "./palette-prompt.js?v=dock4";
+} from "./palette-prompt.js?v=portal5";
 
-import { DynamicFxCompositor } from "./fx-compositor.js?v=dock4";
+import { DynamicFxCompositor } from "./fx-compositor.js?v=portal5";
 
 const $ = (id) => document.getElementById(id);
 
@@ -334,6 +334,7 @@ const DEMO_PRESETS = {
 /* ---------- Application State ---------- */
 const state = {
   view: "welcome", // "welcome" | "editor"
+  hasProject: false,
   draft: createBlankThemeDraft(false),
   mediaBlob: null,
   mediaUrl: null,
@@ -363,24 +364,54 @@ function notify(msg) {
 
 /* ---------- View & Appearance Management ---------- */
 function applyUiTheme() {
-  if (state.uiTheme === "dark") {
+  const isDark = state.uiTheme === "dark";
+  if (isDark) {
     document.documentElement.setAttribute("data-ui-theme", "dark");
   } else {
     document.documentElement.removeAttribute("data-ui-theme");
   }
-  $("chkMenuDark").textContent = state.uiTheme === "dark" ? "✓" : "";
+  $("chkMenuDark").textContent = isDark ? "✓" : "";
+  if ($("btnPortalThemeToggle")) {
+    $("btnPortalThemeToggle").textContent = isDark ? "浅色外观" : "深色外观";
+  }
 }
 
 function setViewMode(mode) {
+  if (mode === "editor" && !state.hasProject) {
+    mode = "welcome";
+  }
   state.view = mode;
   const inEditor = mode === "editor";
+
+  document.body.dataset.view = mode;
+  document.body.dataset.hasProject = String(state.hasProject);
+
   $("welcomeView").hidden = inEditor;
   $("editorWorkbench").hidden = !inEditor;
+
+  // Header separation: Portal Header vs Editor IDE Header
   $("topbarCenter").hidden = !inEditor;
   $("topbarRight").hidden = !inEditor;
-  $("menuSaveProject").disabled = !inEditor;
-  $("menuExportPackage").disabled = !inEditor;
-  $("menuExtractMedia").disabled = !inEditor || !state.mediaBlob;
+  $("portalTopbarRight").hidden = inEditor;
+  $("brandBackHint").hidden = !inEditor;
+  $("brandHomeBtn").title = inEditor ? "返回启动门户（保留当前工程）" : "Tabrarium Theme Studio 启动页";
+
+  // Menu bar separation: canvas View menu & project actions only when relevant
+  $("menuGroupView").hidden = !inEditor;
+  $("menuProjectActions").hidden = !state.hasProject;
+  $("menuGoHomeItem").hidden = !inEditor;
+  $("menuResumeProjectItem").hidden = inEditor || !state.hasProject;
+  $("menuSaveProject").disabled = !state.hasProject;
+  $("menuExportPackage").disabled = !state.hasProject;
+  $("menuExtractMedia").disabled = !state.hasProject || !state.mediaBlob;
+
+  // Portal "Resume open project" button (like TIA Portal View <-> Project View switch)
+  $("btnResumeProject").hidden = inEditor || !state.hasProject;
+  if (state.hasProject) {
+    $("resumeProjectName").textContent = state.draft.name || "当前工程";
+  } else {
+    $("workNameInput").value = "";
+  }
 
   if (inEditor) {
     syncAll();
@@ -388,6 +419,17 @@ function setViewMode(mode) {
     clearSnapGuides();
     renderRecentList();
   }
+}
+
+async function closeCurrentProject() {
+  state.hasProject = false;
+  state.selectedWidgetIdx = -1;
+  fx.setConfig({ preset: "none" });
+  await setMediaBlob(null);
+  state.draft = createBlankThemeDraft(false);
+  $("workNameInput").value = "";
+  setViewMode("welcome");
+  notify("已关闭当前工程");
 }
 
 function syncViewMenuChecks() {
@@ -508,6 +550,7 @@ async function openProjectFile(file) {
       throw new Error("无效的工程文件结构");
     }
     state.draft = proj.draft;
+    state.hasProject = true;
     if (proj.fxConfig) fx.setConfig(proj.fxConfig);
     state.selectedWidgetIdx = state.draft.items?.length ? 0 : -1;
 
@@ -844,7 +887,7 @@ async function setMediaBlob(blob) {
   vid.hidden = true;
   vid.pause();
 
-  $("menuExtractMedia").disabled = state.view !== "editor" || !blob;
+  $("menuExtractMedia").disabled = !state.hasProject || !blob;
 
   if (!blob) {
     if (state.view === "editor") syncAll();
@@ -1276,9 +1319,19 @@ function syncWidgetsInspector() {
 function syncValidationAndTelemetry() {
   const report = validateWorkDetailed(state.draft, state.mediaBlob, state.mediaMeta);
 
+  const failedChecks = report.checks.filter((c) => !c.ok);
+  const onlyMissingMedia =
+    !report.ok &&
+    failedChecks.length === 1 &&
+    !state.mediaBlob &&
+    state.draft.kind !== "widget" &&
+    state.draft.wall?.source === "file";
+
   const pill = $("validationStatusPill");
-  pill.classList.toggle("is-err", !report.ok);
-  $("validationStatusText").textContent = report.ok ? "校验通过" : "待完善";
+  pill.classList.toggle("is-warn", onlyMissingMedia);
+  pill.classList.toggle("is-err", !report.ok && !onlyMissingMedia);
+  $("validationStatusText").textContent = report.ok ? "校验通过" : onlyMissingMedia ? "待选壁纸" : "待完善";
+  $("btnExportPackage").classList.toggle("is-dimmed", !report.ok);
 
   $("pktMagic").textContent = `${report.magic.trim()}\\r\\n`;
   $("pktLen").textContent = `${report.headerBytes} B`;
@@ -1471,6 +1524,8 @@ function bindMenuBar() {
       else if (act === "export-package") exportTabrariumFile();
       else if (act === "extract-media") extractEmbeddedMedia();
       else if (act === "go-home") setViewMode("welcome");
+      else if (act === "resume-project") setViewMode("editor");
+      else if (act === "close-project") closeCurrentProject();
       else if (act === "toggle-snap") {
         state.snapEnabled = !state.snapEnabled;
         syncViewMenuChecks();
@@ -1491,11 +1546,14 @@ function bindMenuBar() {
       } else if (act === "load-demo") loadDemoPreset(btn.dataset.demo);
       else if (act === "open-tutorial") $("tutorialModal").hidden = false;
       else if (act === "copy-agent-prompt") {
-        navigator.clipboard?.writeText(buildUniversalAgentPrompt(state.draft.name));
+        navigator.clipboard?.writeText(buildUniversalAgentPrompt(state.hasProject ? state.draft.name : "自定义主题"));
         notify("已复制 AI 全流程制作提示词");
       } else if (act === "open-protocol-tab") {
-        if (state.view !== "editor") openNewProject(false);
-        switchTab("protocol");
+        if (state.view === "editor" && state.hasProject) {
+          switchTab("protocol");
+        } else {
+          $("tutorialModal").hidden = false;
+        }
       }
     });
   });
@@ -1504,6 +1562,7 @@ function bindMenuBar() {
 /* ---------- Project Open / Demo Load / File Import ---------- */
 async function openNewProject(useGradient = false) {
   state.draft = createBlankThemeDraft(useGradient);
+  state.hasProject = true;
   state.selectedWidgetIdx = -1;
   fx.setConfig({ preset: "none" });
   await setMediaBlob(null);
@@ -1516,6 +1575,7 @@ async function loadDemoPreset(key) {
   const preset = DEMO_PRESETS[key];
   if (!preset) return;
   state.draft = structuredClone(preset.draft);
+  state.hasProject = true;
   state.selectedWidgetIdx = state.draft.items.length ? 0 : -1;
   $("aiSubjectInput").value = preset.aiSubject;
   $("aiStyleSelect").value = preset.aiStyle;
@@ -1561,6 +1621,7 @@ async function handleIncomingFile(file) {
         state.draft.look.surface = "custom";
         state.draft.look.skin = createBlankThemeDraft().look.skin;
       }
+      state.hasProject = true;
       if (unpacked.mediaMeta?.isVideo) fx.setConfig({ preset: "none" });
       await setMediaBlob(unpacked.blob);
       setViewMode("editor");
@@ -1570,13 +1631,14 @@ async function handleIncomingFile(file) {
     }
 
     // Raw image / video file
-    if (state.view !== "editor") {
+    if (state.view !== "editor" || !state.hasProject) {
       state.draft = createBlankThemeDraft(false);
     }
     if (state.draft.kind === "widget") {
       state.draft.kind = "theme";
       state.draft.look = createBlankThemeDraft().look;
     }
+    state.hasProject = true;
     state.draft.wall = state.draft.wall || { source: "file", fit: "cover", bright: 100, blur: 0, speed: "1" };
     state.draft.wall.source = "file";
     await setMediaBlob(file);
@@ -1726,7 +1788,19 @@ function startLiveFxLoop() {
 
 /* ---------- Bind All UI Events ---------- */
 function bindEvents() {
-  $("brandHomeBtn").addEventListener("click", () => setViewMode("welcome"));
+  $("brandHomeBtn").addEventListener("click", () => {
+    if (state.view === "editor") setViewMode("welcome");
+  });
+  $("btnResumeProject").addEventListener("click", () => {
+    if (state.hasProject) setViewMode("editor");
+  });
+  $("btnPortalThemeToggle").addEventListener("click", () => {
+    state.uiTheme = state.uiTheme === "dark" ? "light" : "dark";
+    localStorage.setItem(THEME_STORAGE_KEY, state.uiTheme);
+    applyUiTheme();
+  });
+  $("btnPortalTutorial").addEventListener("click", () => ($("tutorialModal").hidden = false));
+
   $("welcomeNewBlank").addEventListener("click", () => openNewProject(false));
   $("welcomeOpenFile").addEventListener("click", () => $("fileImportInput").click());
   $("welcomeOpenGradient").addEventListener("click", () => openNewProject(true));
@@ -1772,14 +1846,16 @@ function bindEvents() {
     if (e.dataTransfer?.files?.[0]) handleIncomingFile(e.dataTransfer.files[0]);
   });
 
-  // Tabs & Topbar
+  // Tabs & Editor Topbar
   document.querySelectorAll(".insp-tab").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
   $("validationStatusPill").addEventListener("click", () => switchTab("protocol"));
+  $("btnTopSaveProject").addEventListener("click", saveProjectFile);
   $("btnExportPackage").addEventListener("click", exportTabrariumFile);
   $("workNameInput").addEventListener("input", (e) => {
     state.draft.name = e.target.value;
+    $("resumeProjectName").textContent = e.target.value || "当前工程";
     syncValidationAndTelemetry();
   });
   for (const [id, kind] of [

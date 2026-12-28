@@ -6,9 +6,9 @@
   <title>Tabrarium Theme Studio</title>
   <meta name="description" content="Tabrarium 可视化主题工坊编辑器：支持新建与保存工程文件、既有 .tabrarium 拆包、磁吸对齐布局、壁纸智能取色、浏览器端无缝动态壁纸合成与 TABR03 校验打包。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='28' fill='%23ffffff'%3ETB%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles.css?v=dock4" />
+  <link rel="stylesheet" href="./styles.css?v=portal5" />
 </head>
-<body>
+<body data-view="welcome" data-has-project="false">
   <!-- Global Drag & Drop Overlay -->
   <div id="dropzoneBanner" class="dropzone-banner" aria-hidden="true">
     <div style="text-align:center;">
@@ -22,12 +22,13 @@
   <input id="mediaOnlyInput" type="file" hidden accept=".png,.jpg,.jpeg,.webp,.gif,.avif,.mp4,.webm" />
   <input id="projectOpenInput" type="file" hidden accept=".tabrariumproj,.json" />
 
-  <!-- Slim Top IDE Menu Bar -->
+  <!-- Slim Top Bar: Clean Portal Header on Start View / Full IDE Menu Bar in Editor View -->
   <header class="menubar" role="banner">
     <div class="menubar-left">
-      <button type="button" id="brandHomeBtn" class="brand-btn" title="返回启动页">
+      <button type="button" id="brandHomeBtn" class="brand-btn" title="Tabrarium Theme Studio 启动页">
         <span class="brand-mark" aria-hidden="true">TB</span>
         <span class="brand-name">Tabrarium Studio</span>
+        <span id="brandBackHint" class="brand-back-hint" hidden>启动页</span>
       </button>
 
       <nav class="menu-nav" aria-label="主菜单栏">
@@ -53,27 +54,37 @@
             <button type="button" class="menu-item" data-action="import-file">
               <span class="menu-item-label">导入 .tabrarium / 壁纸素材</span>
             </button>
-            <div class="menu-sep"></div>
-            <button type="button" class="menu-item" id="menuSaveProject" data-action="save-project" disabled>
-              <span class="menu-item-label">保存工程文件</span>
-              <span class="menu-shortcut">Ctrl+S</span>
-            </button>
-            <button type="button" class="menu-item" id="menuExportPackage" data-action="export-package" disabled>
-              <span class="menu-item-label">导出成品 (.tabrarium)</span>
-              <span class="menu-shortcut">Ctrl+E</span>
-            </button>
-            <button type="button" class="menu-item" id="menuExtractMedia" data-action="extract-media" disabled>
-              <span class="menu-item-label">仅导出内嵌壁纸素材</span>
-            </button>
-            <div class="menu-sep"></div>
-            <button type="button" class="menu-item" data-action="go-home">
-              <span class="menu-item-label">返回启动页</span>
-            </button>
+
+            <!-- Active Project Actions: Only visible once a project is created or opened -->
+            <div id="menuProjectActions" hidden>
+              <div class="menu-sep"></div>
+              <button type="button" class="menu-item" id="menuSaveProject" data-action="save-project">
+                <span class="menu-item-label">保存工程文件</span>
+                <span class="menu-shortcut">Ctrl+S</span>
+              </button>
+              <button type="button" class="menu-item" id="menuExportPackage" data-action="export-package">
+                <span class="menu-item-label">导出成品 (.tabrarium)</span>
+                <span class="menu-shortcut">Ctrl+E</span>
+              </button>
+              <button type="button" class="menu-item" id="menuExtractMedia" data-action="extract-media">
+                <span class="menu-item-label">仅导出内嵌壁纸素材</span>
+              </button>
+              <div class="menu-sep"></div>
+              <button type="button" class="menu-item" id="menuGoHomeItem" data-action="go-home">
+                <span class="menu-item-label">返回启动门户（保留后台工程）</span>
+              </button>
+              <button type="button" class="menu-item" id="menuResumeProjectItem" data-action="resume-project" hidden>
+                <span class="menu-item-label">返回当前工程编辑页</span>
+              </button>
+              <button type="button" class="menu-item" data-action="close-project">
+                <span class="menu-item-label">关闭当前工程</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        <!-- 视图 Menu -->
-        <div class="menu-group" data-menu="view">
+        <!-- 视图 Menu (Editor Workspace Only) -->
+        <div id="menuGroupView" class="menu-group" data-menu="view" hidden>
           <button type="button" class="menu-trigger" aria-expanded="false">视图</button>
           <div class="menu-dropdown" role="menu">
             <button type="button" class="menu-item" data-action="toggle-snap">
@@ -99,7 +110,7 @@
         <div class="menu-group" data-menu="examples">
           <button type="button" class="menu-trigger" aria-expanded="false">示范工程</button>
           <div class="menu-dropdown" role="menu">
-            <div class="menu-section-tag">内置参考主题</div>
+            <div class="menu-section-tag">内置参考主题（点击直接载入编辑页）</div>
             <button type="button" class="menu-item" data-action="load-demo" data-demo="teio">
               <span class="menu-item-label">东海帝皇 · 飞跃 · 奇迹王冠</span>
               <span class="menu-shortcut">印象风</span>
@@ -127,16 +138,16 @@
             </button>
             <div class="menu-sep"></div>
             <button type="button" class="menu-item" data-action="open-protocol-tab">
-              <span class="menu-item-label">TABR03 格式规范与校验</span>
+              <span class="menu-item-label">TABR03 格式规范说明</span>
             </button>
           </div>
         </div>
       </nav>
     </div>
 
-    <!-- Active Project Title & Kind (Hidden on Welcome Start View) -->
+    <!-- EDITOR-ONLY Center: Active Project Title & Kind -->
     <div id="topbarCenter" class="menubar-center" hidden>
-      <input id="workNameInput" class="project-title-input" type="text" maxlength="40" value="未命名主题" aria-label="工程名称" placeholder="输入作品名称…" />
+      <input id="workNameInput" class="project-title-input" type="text" maxlength="40" value="" aria-label="工程名称" placeholder="输入作品名称…" />
       <div class="kind-chip-group" role="group" aria-label="作品类型">
         <button type="button" id="kindBtnTheme" data-kind="theme" aria-pressed="true">主题</button>
         <button type="button" id="kindBtnWall" data-kind="wall" aria-pressed="false">壁纸</button>
@@ -144,13 +155,23 @@
       </div>
     </div>
 
-    <!-- Right Quick Status & Export (Compact) -->
+    <!-- EDITOR-ONLY Right: Validation Status, Save Project & Export Package -->
     <div id="topbarRight" class="menubar-right" hidden>
-      <button type="button" id="validationStatusPill" class="status-pill is-ok" title="查看校验详情">
+      <button type="button" id="validationStatusPill" class="status-pill" title="点击查看 TABR03 校验清单">
         <span class="status-dot"></span>
         <span id="validationStatusText">校验通过</span>
       </button>
-      <button type="button" id="btnExportPackage" class="btn btn-primary btn-sm">导出</button>
+      <button type="button" id="btnTopSaveProject" class="btn btn-sm" title="保存本地工程文件 (.tabrariumproj)">保存工程</button>
+      <button type="button" id="btnExportPackage" class="btn btn-primary btn-sm" title="打包导出可直接导入扩展的 .tabrarium 文件">导出</button>
+    </div>
+
+    <!-- WELCOME-PORTAL-ONLY Right: Clean Global Utilities (No project title or export button!) -->
+    <div id="portalTopbarRight" class="menubar-right">
+      <button type="button" id="btnResumeProject" class="btn btn-primary btn-sm" hidden>
+        <span>返回工程：</span><span id="resumeProjectName"></span><span> →</span>
+      </button>
+      <button type="button" id="btnPortalThemeToggle" class="btn btn-ghost btn-sm" title="切换浅色 / 深色界面">深色外观</button>
+      <button type="button" id="btnPortalTutorial" class="btn btn-ghost btn-sm">快速教程</button>
     </div>
   </header>
 
@@ -869,6 +890,10 @@
           <div class="guide-step-num">5</div>
           <div><strong>保存工程与导出成品</strong>「保存工程文件」可导出 <code>.tabrariumproj</code> 方便下次续作；确认右上角绿灯「校验通过」后点击「导出」即可获得可直接导入 Tabrarium 扩展的 <code>.tabrarium</code> 成品包。</div>
         </div>
+        <div class="guide-step" style="background:var(--bg-subtle);border-radius:8px;padding:10px 12px;margin-top:4px;">
+          <div class="guide-step-num" style="background:var(--ink-secondary);">规</div>
+          <div><strong>TABR03 二进制协议速览</strong>封包结构为 <code>"TABR03\r\n" (8B)</code> + <code>uint32LE JSON字节长 (4B)</code> + <code>UTF-8 清单 JSON (≤32KB)</code> + <code>原始媒体二进制流 (≤512MB)</code>；外层 <code>look.accent</code> 严格锁定为 5 枚举色之一，经典常显模式自动省略 <code>look.parts</code>。</div>
+        </div>
       </div>
     </div>
   </div>
@@ -876,6 +901,6 @@
   <!-- Toast -->
   <div id="toastNotice" class="toast-notice" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/studio-app.js?v=dock4"></script>
+  <script type="module" src="./js/studio-app.js?v=portal5"></script>
 </body>
 </html>

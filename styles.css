@@ -102,6 +102,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   margin: 0;
@@ -141,7 +145,7 @@ textarea {
 }
 
 /* ==========================================================================
-   Slim IDE Top Menu Bar (44px)
+   Slim IDE Top Menu Bar (44px) — Cleanly separated between Portal & Editor
    ========================================================================== */
 .menubar {
   position: relative;
@@ -156,6 +160,11 @@ textarea {
   background: var(--bg-topbar);
   border-bottom: 1px solid var(--border-default);
   user-select: none;
+}
+
+[data-view="welcome"] .menubar {
+  background: var(--bg-surface);
+  border-bottom-color: var(--border-subtle);
 }
 
 .menubar-left {
@@ -179,7 +188,11 @@ textarea {
   transition: background 0.12s ease;
 }
 
-.brand-btn:hover {
+[data-view="welcome"] .brand-btn {
+  cursor: default;
+}
+
+[data-view="editor"] .brand-btn:hover {
   background: var(--bg-hover);
 }
 
@@ -202,6 +215,16 @@ textarea {
   font-size: 13px;
   color: var(--ink-primary);
   white-space: nowrap;
+}
+
+.brand-back-hint {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
 }
 
 /* Dropdown Menus */
@@ -404,6 +427,12 @@ textarea {
   white-space: nowrap;
 }
 
+.status-pill.is-warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn);
+}
+
 .status-pill.is-err {
   background: var(--err-bg);
   border-color: var(--err-border);
@@ -433,7 +462,7 @@ textarea {
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.12s ease, border-color 0.12s ease;
+  transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
 }
 
 .btn:hover:not(:disabled) {
@@ -444,6 +473,10 @@ textarea {
 .btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.btn.is-dimmed {
+  opacity: 0.65;
 }
 
 .btn-primary {
