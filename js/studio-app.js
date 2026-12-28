@@ -26,16 +26,16 @@ import {
   validateWorkDetailed,
   packTabrarium,
   unpackTabrarium,
-} from "./tabrarium-protocol.js?v=pwa6";
+} from "./tabrarium-protocol.js?v=pwa7";
 
 import {
   contrastRatio,
   extractPaletteFromSource,
   buildWallpaperPrompt,
   buildUniversalAgentPrompt,
-} from "./palette-prompt.js?v=pwa6";
+} from "./palette-prompt.js?v=pwa7";
 
-import { DynamicFxCompositor } from "./fx-compositor.js?v=pwa6";
+import { DynamicFxCompositor } from "./fx-compositor.js?v=pwa7";
 
 const $ = (id) => document.getElementById(id);
 
@@ -2238,16 +2238,42 @@ function registerServiceWorker() {
   else window.addEventListener("load", register, { once: true });
 }
 
-/* ---------- Boot to Clean Welcome View ---------- */
+function isMobileBlocked() {
+  if (document.documentElement.getAttribute("data-device") === "mobile") return true;
+  const ua = navigator.userAgent || "";
+  const uaMobile =
+    navigator.userAgentData?.mobile === true ||
+    /Android.*Mobile|iPhone|iPod|Windows Phone|IEMobile|Opera Mini|BlackBerry|HarmonyOS|OpenHarmony|\bPhone\b|\bMobi(?:le)?\b/i.test(ua);
+  const touchPhoneScreen =
+    window.matchMedia?.("(hover: none) and (pointer: coarse)").matches &&
+    Math.min(window.screen.width || 9999, window.screen.height || 9999) <= 600;
+  if (uaMobile || touchPhoneScreen || location.search.includes("mobile=1")) {
+    document.documentElement.setAttribute("data-device", "mobile");
+    return true;
+  }
+  return false;
+}
+
+/* ---------- Boot to Clean Welcome View (Desktop Only) ---------- */
 function boot() {
   applyUiTheme();
+  registerServiceWorker();
+
+  if (isMobileBlocked()) {
+    $("btnCopyDesktopUrl")?.addEventListener("click", () => {
+      const targetUrl = window.location.origin || "https://tabrariumeditor.ipv64.net";
+      navigator.clipboard?.writeText(targetUrl);
+      notify("已复制网址，请发送至电脑浏览器打开");
+    });
+    return;
+  }
+
   initDynamicForms();
   bindMenuBar();
   bindStagePartDragging();
   bindEvents();
   startLiveFxLoop();
   setViewMode("welcome");
-  registerServiceWorker();
   setInterval(() => {
     if (state.view === "editor") syncStageVisuals();
   }, 20000);

@@ -9,9 +9,43 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='28' fill='%23ffffff'%3ETB%3C/text%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="./assets/icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=pwa6" />
+  <script>
+    (function () {
+      var ua = navigator.userAgent || "";
+      var uaMobile =
+        (navigator.userAgentData && navigator.userAgentData.mobile === true) ||
+        /Android.*Mobile|iPhone|iPod|Windows Phone|IEMobile|Opera Mini|BlackBerry|HarmonyOS|OpenHarmony|\bPhone\b|\bMobi(?:le)?\b/i.test(ua);
+      var touchPhoneScreen =
+        window.matchMedia &&
+        window.matchMedia("(hover: none) and (pointer: coarse)").matches &&
+        Math.min(window.screen.width || 9999, window.screen.height || 9999) <= 600;
+      if (uaMobile || touchPhoneScreen || location.search.indexOf("mobile=1") !== -1) {
+        document.documentElement.setAttribute("data-device", "mobile");
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="./styles.css?v=pwa7" />
 </head>
 <body data-view="welcome" data-has-project="false">
+  <!-- Mobile Access Gate: Block mobile entry & prompt user to open on Desktop -->
+  <div id="mobileBlockScreen" class="mobile-block-screen" role="alertdialog" aria-labelledby="mobileBlockTitle">
+    <div class="mobile-block-card">
+      <div class="mobile-block-icon-wrap" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2.5" y="3.5" width="19" height="13" rx="2.2" />
+          <path d="M8.5 20.5h7" />
+          <path d="M12 16.5v4" />
+        </svg>
+      </div>
+      <h1 id="mobileBlockTitle" class="mobile-block-title">请使用电脑端登陆</h1>
+      <p class="mobile-block-desc">Tabrarium Theme Studio 为桌面浏览器主题制作工具，暂不支持手机端访问，请在 PC / Mac 电脑浏览器中打开。</p>
+      <div class="mobile-block-url-box">
+        <span class="mobile-block-url">https://tabrariumeditor.ipv64.net</span>
+        <button type="button" id="btnCopyDesktopUrl" class="btn btn-primary btn-sm">复制网址</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Global Drag & Drop Overlay -->
   <div id="dropzoneBanner" class="dropzone-banner" aria-hidden="true">
     <div style="text-align:center;">
@@ -904,6 +938,6 @@
   <!-- Toast -->
   <div id="toastNotice" class="toast-notice" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/studio-app.js?v=pwa6"></script>
+  <script type="module" src="./js/studio-app.js?v=pwa7"></script>
 </body>
 </html>

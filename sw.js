@@ -5,17 +5,17 @@
  */
 
 const CACHE_PREFIX = "tabrarium-studio-";
-const CACHE_NAME = `${CACHE_PREFIX}v6`;
+const CACHE_NAME = `${CACHE_PREFIX}v7`;
 
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./styles.css?v=pwa6",
-  "./js/studio-app.js?v=pwa6",
-  "./js/tabrarium-protocol.js?v=pwa6",
-  "./js/palette-prompt.js?v=pwa6",
-  "./js/fx-compositor.js?v=pwa6",
+  "./styles.css?v=pwa7",
+  "./js/studio-app.js?v=pwa7",
+  "./js/tabrarium-protocol.js?v=pwa7",
+  "./js/palette-prompt.js?v=pwa7",
+  "./js/fx-compositor.js?v=pwa7",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
 ];

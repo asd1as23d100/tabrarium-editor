@@ -2380,3 +2380,122 @@ input[type="range"]::-webkit-slider-thumb {
     display: none;
   }
 }
+
+/* ==========================================================================
+   Mobile Access Gate ("请使用电脑端登陆")
+   ========================================================================== */
+.mobile-block-screen {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  width: 100%;
+  height: 100%;
+  padding: 24px;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-app);
+  color: var(--ink-primary);
+}
+
+.mobile-block-card {
+  width: 100%;
+  max-width: 380px;
+  padding: 32px 24px;
+  border-radius: 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+
+.mobile-block-icon-wrap {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+}
+
+.mobile-block-icon-wrap svg {
+  width: 28px;
+  height: 28px;
+}
+
+.mobile-block-title {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  letter-spacing: -0.01em;
+}
+
+.mobile-block-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+.mobile-block-url-box {
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-default);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mobile-block-url {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-device="mobile"] body {
+  overflow: hidden !important;
+}
+
+html[data-device="mobile"] .mobile-block-screen {
+  display: flex !important;
+}
+
+html[data-device="mobile"] .menubar,
+html[data-device="mobile"] .welcome-view,
+html[data-device="mobile"] .workbench,
+html[data-device="mobile"] .dropzone-banner,
+html[data-device="mobile"] .modal-backdrop {
+  display: none !important;
+}
+
+@media (max-width: 767px) and (hover: none) and (pointer: coarse) {
+  body {
+    overflow: hidden !important;
+  }
+
+  .mobile-block-screen {
+    display: flex !important;
+  }
+
+  .menubar,
+  .welcome-view,
+  .workbench,
+  .dropzone-banner,
+  .modal-backdrop {
+    display: none !important;
+  }
+}
