@@ -26,16 +26,16 @@ import {
   validateWorkDetailed,
   packTabrarium,
   unpackTabrarium,
-} from "./tabrarium-protocol.js?v=portal5";
+} from "./tabrarium-protocol.js?v=pwa6";
 
 import {
   contrastRatio,
   extractPaletteFromSource,
   buildWallpaperPrompt,
   buildUniversalAgentPrompt,
-} from "./palette-prompt.js?v=portal5";
+} from "./palette-prompt.js?v=pwa6";
 
-import { DynamicFxCompositor } from "./fx-compositor.js?v=portal5";
+import { DynamicFxCompositor } from "./fx-compositor.js?v=pwa6";
 
 const $ = (id) => document.getElementById(id);
 
@@ -2223,6 +2223,21 @@ function bindEvents() {
   $("btnExtractRawMedia").addEventListener("click", extractEmbeddedMedia);
 }
 
+/* ---------- Zero-Config Local Cache & Offline PWA Registration ---------- */
+function registerServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+  const register = () => {
+    navigator.serviceWorker
+      .register("./sw.js", { scope: "./" })
+      .then((reg) => {
+        setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+      })
+      .catch(() => {});
+  };
+  if (document.readyState === "complete") register();
+  else window.addEventListener("load", register, { once: true });
+}
+
 /* ---------- Boot to Clean Welcome View ---------- */
 function boot() {
   applyUiTheme();
@@ -2232,6 +2247,7 @@ function boot() {
   bindEvents();
   startLiveFxLoop();
   setViewMode("welcome");
+  registerServiceWorker();
   setInterval(() => {
     if (state.view === "editor") syncStageVisuals();
   }, 20000);

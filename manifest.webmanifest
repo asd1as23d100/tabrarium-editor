@@ -1,0 +1,25 @@
+{
+  "name": "Tabrarium Theme Studio",
+  "short_name": "Tabrarium Studio",
+  "description": "Tabrarium 可视化主题工坊编辑器：支持本地离线编辑、四种 Dock 模式实时预览、磁吸对齐、智能取色与 TABR03 校验打包。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f4f6",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
