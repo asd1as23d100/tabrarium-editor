@@ -2332,7 +2332,7 @@ input[type="range"]::-webkit-slider-thumb {
   bottom: 48px;
   left: 50%;
   transform: translate(-50%, 10px);
-  z-index: 130;
+  z-index: 10020;
   max-width: 90vw;
   padding: 8px 14px;
   border-radius: 999px;
@@ -2482,7 +2482,8 @@ html[data-device="mobile"] .modal-backdrop {
   display: none !important;
 }
 
-@media (max-width: 767px) and (hover: none) and (pointer: coarse) {
+@media (max-width: 767px) and (hover: none) and (pointer: coarse),
+       (hover: none) and (any-hover: none) and (pointer: coarse) and (any-pointer: coarse) {
   body {
     overflow: hidden !important;
   }

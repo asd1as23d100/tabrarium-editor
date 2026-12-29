@@ -5,17 +5,20 @@
  */
 
 const CACHE_PREFIX = "tabrarium-studio-";
-const CACHE_NAME = `${CACHE_PREFIX}v7`;
+const CACHE_NAME = `${CACHE_PREFIX}v8`;
+
+const MOBILE_UA_RE =
+  /Android.*Mobile|iPhone|iPod|Windows Phone|IEMobile|Opera Mini|BlackBerry|HarmonyOS|OpenHarmony|ArkWeb|MicroMessenger|MQQBrowser|QQ\/|Quark|UCBrowser|MiuiBrowser|HeyTapBrowser|VivoBrowser|HuaweiBrowser|HonorBrowser|baiduboxapp|SogouMobileBrowser|AlipayClient|DingTalk|Lark|Feishu|Weibo|\bPhone\b|\bMobi(?:le)?\b/i;
 
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./styles.css?v=pwa7",
-  "./js/studio-app.js?v=pwa7",
-  "./js/tabrarium-protocol.js?v=pwa7",
-  "./js/palette-prompt.js?v=pwa7",
-  "./js/fx-compositor.js?v=pwa7",
+  "./styles.css?v=pwa8",
+  "./js/studio-app.js?v=pwa8",
+  "./js/tabrarium-protocol.js?v=pwa8",
+  "./js/palette-prompt.js?v=pwa8",
+  "./js/fx-compositor.js?v=pwa8",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
 ];
@@ -56,12 +59,29 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
+      const hadOlderCache = keys.some(
+        (key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME
+      );
       await Promise.all(
         keys
           .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
           .map((oldKey) => caches.delete(oldKey))
       );
       await self.clients.claim();
+
+      // If upgrading from an older SW cache on a mobile phone, immediately refresh open tabs into the mobile gate
+      const ua = (self.navigator && self.navigator.userAgent) || "";
+      const isMobileWorker =
+        (self.navigator && self.navigator.userAgentData && self.navigator.userAgentData.mobile === true) ||
+        MOBILE_UA_RE.test(ua);
+      if (hadOlderCache && isMobileWorker && self.clients && self.clients.matchAll) {
+        const windowClients = await self.clients.matchAll({ type: "window" });
+        await Promise.allSettled(
+          windowClients.map((client) =>
+            typeof client.navigate === "function" ? client.navigate(client.url) : Promise.resolve()
+          )
+        );
+      }
     })()
   );
 });
@@ -76,9 +96,37 @@ self.addEventListener("fetch", (event) => {
   // Never cache sw.js itself so browser update checks always hit the server cleanly
   if (url.pathname.endsWith("/sw.js")) return;
 
+  const isHtmlNav =
+    req.mode === "navigate" ||
+    url.pathname === "/" ||
+    url.pathname.endsWith("/index.html");
+
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
+
+      // HTML document navigations: Network-First (ensures instant rollout of gates/updates) + offline cache fallback
+      if (isHtmlNav) {
+        try {
+          const fresh = await fetch(req);
+          if (fresh && fresh.status === 200 && fresh.type === "basic") {
+            await cache.put(req, fresh.clone());
+          }
+          return fresh;
+        } catch {
+          const cachedNav = await cache.match(req);
+          if (cachedNav) return cachedNav;
+          const indexUrl = new URL("./index.html", self.location.href).href;
+          const rootUrl = new URL("./", self.location.href).href;
+          return (
+            (await cache.match(indexUrl)) ||
+            (await cache.match(rootUrl)) ||
+            new Response("Offline", { status: 503, statusText: "Offline" })
+          );
+        }
+      }
+
+      // Versioned static assets (CSS/JS/icons/WebP): 0ms Cache-First + Stale-While-Revalidate
       const cached = await cache.match(req);
 
       const networkUpdate = fetch(req)
@@ -98,19 +146,8 @@ self.addEventListener("fetch", (event) => {
       const live = await networkUpdate;
       if (live) return live;
 
-      // Offline fallback: ignore query string or serve app shell for navigations
       const loose = await cache.match(req, { ignoreSearch: true });
       if (loose) return loose;
-
-      if (req.mode === "navigate") {
-        const indexUrl = new URL("./index.html", self.location.href).href;
-        const rootUrl = new URL("./", self.location.href).href;
-        return (
-          (await cache.match(indexUrl)) ||
-          (await cache.match(rootUrl)) ||
-          new Response("Offline", { status: 503, statusText: "Offline" })
-        );
-      }
 
       return new Response("Offline", { status: 503, statusText: "Offline" });
     })()

@@ -12,19 +12,37 @@
   <script>
     (function () {
       var ua = navigator.userAgent || "";
+      var MOBILE_UA_RE =
+        /Android.*Mobile|iPhone|iPod|Windows Phone|IEMobile|Opera Mini|BlackBerry|HarmonyOS|OpenHarmony|ArkWeb|MicroMessenger|MQQBrowser|QQ\/|Quark|UCBrowser|MiuiBrowser|HeyTapBrowser|VivoBrowser|HuaweiBrowser|HonorBrowser|baiduboxapp|SogouMobileBrowser|AlipayClient|DingTalk|Lark|Feishu|Weibo|\bPhone\b|\bMobi(?:le)?\b/i;
       var uaMobile =
         (navigator.userAgentData && navigator.userAgentData.mobile === true) ||
-        /Android.*Mobile|iPhone|iPod|Windows Phone|IEMobile|Opera Mini|BlackBerry|HarmonyOS|OpenHarmony|\bPhone\b|\bMobi(?:le)?\b/i.test(ua);
+        MOBILE_UA_RE.test(ua);
+      var pureTouchMobile =
+        (navigator.maxTouchPoints || 0) > 0 &&
+        !!window.matchMedia &&
+        window.matchMedia("(hover: none) and (any-hover: none) and (pointer: coarse) and (any-pointer: coarse)").matches;
+      var dpr = window.devicePixelRatio || 1;
+      var rawMin = Math.min(window.screen.width || 9999, window.screen.height || 9999);
+      var cssMin = rawMin > 900 && dpr >= 2 ? rawMin / dpr : rawMin;
       var touchPhoneScreen =
-        window.matchMedia &&
+        !!window.matchMedia &&
         window.matchMedia("(hover: none) and (pointer: coarse)").matches &&
-        Math.min(window.screen.width || 9999, window.screen.height || 9999) <= 600;
-      if (uaMobile || touchPhoneScreen || location.search.indexOf("mobile=1") !== -1) {
+        (rawMin <= 600 || cssMin <= 600);
+      if (uaMobile || pureTouchMobile || touchPhoneScreen || location.search.indexOf("mobile=1") !== -1) {
         document.documentElement.setAttribute("data-device", "mobile");
       }
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=pwa7" />
+  <style>
+    .mobile-block-screen { display: none; }
+    html[data-device="mobile"] .mobile-block-screen { display: flex !important; }
+    html[data-device="mobile"] .menubar,
+    html[data-device="mobile"] .welcome-view,
+    html[data-device="mobile"] .workbench,
+    html[data-device="mobile"] .dropzone-banner,
+    html[data-device="mobile"] .modal-backdrop { display: none !important; }
+  </style>
+  <link rel="stylesheet" href="./styles.css?v=pwa8" />
 </head>
 <body data-view="welcome" data-has-project="false">
   <!-- Mobile Access Gate: Block mobile entry & prompt user to open on Desktop -->
@@ -938,6 +956,6 @@
   <!-- Toast -->
   <div id="toastNotice" class="toast-notice" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/studio-app.js?v=pwa7"></script>
+  <script type="module" src="./js/studio-app.js?v=pwa8"></script>
 </body>
 </html>

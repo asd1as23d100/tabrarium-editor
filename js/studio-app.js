@@ -26,16 +26,16 @@ import {
   validateWorkDetailed,
   packTabrarium,
   unpackTabrarium,
-} from "./tabrarium-protocol.js?v=pwa7";
+} from "./tabrarium-protocol.js?v=pwa8";
 
 import {
   contrastRatio,
   extractPaletteFromSource,
   buildWallpaperPrompt,
   buildUniversalAgentPrompt,
-} from "./palette-prompt.js?v=pwa7";
+} from "./palette-prompt.js?v=pwa8";
 
-import { DynamicFxCompositor } from "./fx-compositor.js?v=pwa7";
+import { DynamicFxCompositor } from "./fx-compositor.js?v=pwa8";
 
 const $ = (id) => document.getElementById(id);
 
@@ -2238,20 +2238,52 @@ function registerServiceWorker() {
   else window.addEventListener("load", register, { once: true });
 }
 
+const MOBILE_UA_RE =
+  /Android.*Mobile|iPhone|iPod|Windows Phone|IEMobile|Opera Mini|BlackBerry|HarmonyOS|OpenHarmony|ArkWeb|MicroMessenger|MQQBrowser|QQ\/|Quark|UCBrowser|MiuiBrowser|HeyTapBrowser|VivoBrowser|HuaweiBrowser|HonorBrowser|baiduboxapp|SogouMobileBrowser|AlipayClient|DingTalk|Lark|Feishu|Weibo|\bPhone\b|\bMobi(?:le)?\b/i;
+
 function isMobileBlocked() {
   if (document.documentElement.getAttribute("data-device") === "mobile") return true;
   const ua = navigator.userAgent || "";
-  const uaMobile =
-    navigator.userAgentData?.mobile === true ||
-    /Android.*Mobile|iPhone|iPod|Windows Phone|IEMobile|Opera Mini|BlackBerry|HarmonyOS|OpenHarmony|\bPhone\b|\bMobi(?:le)?\b/i.test(ua);
+  const uaMobile = navigator.userAgentData?.mobile === true || MOBILE_UA_RE.test(ua);
+  const pureTouchMobile =
+    (navigator.maxTouchPoints || 0) > 0 &&
+    !!window.matchMedia?.("(hover: none) and (any-hover: none) and (pointer: coarse) and (any-pointer: coarse)").matches;
+  const dpr = window.devicePixelRatio || 1;
+  const rawMin = Math.min(window.screen.width || 9999, window.screen.height || 9999);
+  const cssMin = rawMin > 900 && dpr >= 2 ? rawMin / dpr : rawMin;
   const touchPhoneScreen =
-    window.matchMedia?.("(hover: none) and (pointer: coarse)").matches &&
-    Math.min(window.screen.width || 9999, window.screen.height || 9999) <= 600;
-  if (uaMobile || touchPhoneScreen || location.search.includes("mobile=1")) {
+    !!window.matchMedia?.("(hover: none) and (pointer: coarse)").matches &&
+    (rawMin <= 600 || cssMin <= 600);
+  if (uaMobile || pureTouchMobile || touchPhoneScreen || location.search.includes("mobile=1")) {
     document.documentElement.setAttribute("data-device", "mobile");
     return true;
   }
   return false;
+}
+
+async function copyTextSafe(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback for mobile WebViews
+    }
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;top:-9999px;left:-9999px;opacity:0;";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
 }
 
 /* ---------- Boot to Clean Welcome View (Desktop Only) ---------- */
@@ -2260,10 +2292,17 @@ function boot() {
   registerServiceWorker();
 
   if (isMobileBlocked()) {
-    $("btnCopyDesktopUrl")?.addEventListener("click", () => {
-      const targetUrl = window.location.origin || "https://tabrariumeditor.ipv64.net";
-      navigator.clipboard?.writeText(targetUrl);
-      notify("已复制网址，请发送至电脑浏览器打开");
+    const copyBtn = $("btnCopyDesktopUrl");
+    copyBtn?.addEventListener("click", async () => {
+      const targetUrl = "https://tabrariumeditor.ipv64.net";
+      const ok = await copyTextSafe(targetUrl);
+      if (copyBtn) {
+        copyBtn.textContent = ok ? "已复制 ✓" : "请长按复制";
+        setTimeout(() => {
+          copyBtn.textContent = "复制网址";
+        }, 2000);
+      }
+      notify(ok ? "已复制网址，请发送至电脑浏览器打开" : "请长按上方网址手动复制");
     });
     return;
   }
