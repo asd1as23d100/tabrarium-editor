@@ -166,7 +166,7 @@ export function expandExpression(source, now = new Date()) {
   const vars = calendarValues(now);
   function term(v) {
     v = v.trim();
-    if (Object.hasOwn(vars, v)) return vars[v];
+    if (v !== "todayLong" && Object.hasOwn(vars, v)) return vars[v];
     if (/^-?\d{1,5}$/.test(v)) return +v;
     if (/^'[^'{}]*'$/.test(v)) return v.slice(1, -1);
     throw new Error(`不认识变量「${v}」，请使用内置变量或单引号文字`);
@@ -309,10 +309,22 @@ export async function checkMediaSignature(blob, mime = blob?.type) {
   if (!signatures[mime].test(head)) {
     return { ok: false, reason: `文件二进制头部魔数与 ${mime} 不符` };
   }
+  const view = new DataView(headBytes.buffer);
+  const u24 = i => view.getUint16(i, true) + view.getUint8(i + 2) * 65536;
+  if (mime === "image/png" && head.length >= 24) dimensions(view.getUint32(16), view.getUint32(20));
+  if (mime === "image/gif" && head.length >= 10) dimensions(view.getUint16(6,true), view.getUint16(8,true));
+  if (mime === "image/webp" && head.slice(12,16) === "VP8X" && head.length >= 30)
+    dimensions(u24(24)+1, u24(27)+1);
   return { ok: true };
 }
 
+function dimensions(width, height) {
+  if (width <= 0 || height <= 0 || width * height > LIMITS.MAX_PIXELS)
+    throw Error("媒体尺寸 " + width + "×" + height + " 无效，单帧应为 1 至 100,000,000 像素");
+}
+const decoded = new WeakMap();
 export async function probeMediaDimensions(blob) {
+  if (decoded.has(blob)) return decoded.get(blob);
   const mime = blob.type;
   const sig = await checkMediaSignature(blob, mime);
   if (!sig.ok) throw new Error(sig.reason);
@@ -322,7 +334,11 @@ export async function probeMediaDimensions(blob) {
   const url = URL.createObjectURL(blob);
   try {
     await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("解码媒体超时 (15s)")), 15000);
+      const timer = setTimeout(() => reject(new Error("解码媒体超时 (45s)")), 45000);
+      if (isVideo) el.onloadedmetadata = () => {
+        try { dimensions(el.videoWidth, el.videoHeight); }
+        catch (err) { clearTimeout(timer); reject(err); }
+      };
       el[isVideo ? "onloadeddata" : "onload"] = () => {
         clearTimeout(timer);
         resolve();
@@ -341,272 +357,195 @@ export async function probeMediaDimensions(blob) {
     if (pixels <= 0 || pixels > LIMITS.MAX_PIXELS) {
       throw new Error(`素材像素总量 (${pixels.toLocaleString()}) 超过 ${Math.round(LIMITS.MAX_PIXELS / 10_000)} 万像素上限`);
     }
-    return { width, height, pixels, isVideo, duration, mime, bytes: blob.size };
+    const meta = Object.freeze({ width, height, pixels, isVideo, duration, mime, bytes: blob.size });
+    decoded.set(blob, meta);
+    return meta;
   } finally {
-    el.onload = el.onloadeddata = el.onerror = null;
+    el.onload = el.onloadedmetadata = el.onloadeddata = el.onerror = null;
     el.removeAttribute("src");
     if (isVideo) el.load();
     URL.revokeObjectURL(url);
   }
 }
 
-/* ---------- Sanitization & Source-Level 9-Point Validation ---------- */
-export function buildCleanDesign(draft, mediaBlob) {
-  const kind = draft.kind || "theme";
-  const name = String(draft.name || "").trim();
-  const design = { kind, name };
-
-  if (kind !== "widget") {
-    const w = draft.wall || {};
-    const wall = {
-      source: w.source || "file",
-      fit: w.fit || "cover",
-      bright: Math.round(Number(w.bright ?? 100)),
-      blur: Math.round(Number(w.blur ?? 0)),
-      speed: String(w.speed ?? "1"),
-    };
-    if (wall.source === "paint") {
-      wall.a = w.a || "#223b5e";
-      wall.b = w.b || "#e5a97c";
-      wall.angle = Number(w.angle ?? 168);
-      wall.pattern = w.pattern || "hills";
-    }
-    design.wall = wall;
+// Validate wire values before projecting them into editable state. Never coerce a file.
+const fields = (path, obj, required, optional = []) => {
+  expect(path, obj, obj && typeof obj === "object" && !Array.isArray(obj), "对象");
+  for (const key of Object.keys(obj)) {
+    if (!required.includes(key) && !optional.includes(key))
+      throw Error((path ? path + "." : "") + key + " 是未知字段，请保留源稿后移除该字段");
   }
+  for (const key of required) if (!Object.hasOwn(obj, key))
+    throw Error((path ? path + "." : "") + key + " 缺失，请补齐必填字段");
+};
+function expect(path, value, ok, rule) {
+  if (!ok) throw Error((path || "清单") + " = " + String(JSON.stringify(value)).slice(0, 68) + "，应为" + rule);
+}
+function pick(path, value, options) {
+  expect(path, value, options.includes(value), options.map(x => JSON.stringify(x)).join(" / "));
+}
+function range(path, value, min, max, integer = true) {
+  expect(path, value, (integer ? Number.isInteger(value) : Number.isFinite(value)) && value >= min && value <= max,
+    min + " 至 " + max + (integer ? " 的整数" : " 的数值"));
+}
+function color(path, value) {
+  expect(path, value, typeof value === "string" && HEX_RE.test(value), "#RRGGBB");
+}
+function label(path, value, max, skin = false, empty = false) {
+  expect(path, value, typeof value === "string" && value.length <= max && (empty || value.trim()) &&
+    !(skin ? SKIN_CTRL_RE : CTRL_RE).test(value), (empty ? "" : "非空") + "文本，最多 " + max +
+    " 个 UTF-16 码元，禁用控制符" + (skin ? "与尖括号" : ""));
+}
+export const BUILT_INS = ["0","1","2","3", ...Object.keys(THEME_KITS).map(k => "art-" + k)];
 
-  if (kind !== "wall") {
-    design.items = (draft.items || []).map((it) => {
-      const item = {
-        type: it.type || "note",
-        text: String(it.text ?? ""),
-        dynamic: Boolean(it.dynamic ?? true),
-        date: String(it.date || "2026-12-31"),
-        ink: it.ink || "#f2f7ff",
-        paper: it.paper || "#0d1836",
-        alpha: Number(it.alpha ?? 65),
-        scale: Number(it.scale ?? 100),
-        x: Number(it.x ?? 15),
-        y: Number(it.y ?? 72),
-        style: it.style || "soft",
-      };
-      if (it.font) item.font = it.font;
-      if (it.align) item.align = it.align;
-      if (it.tilt !== undefined && it.tilt !== 0) item.tilt = Math.round(Number(it.tilt));
-      if (it.period) item.period = it.period;
-      return item;
+function checkWall(w) {
+  const paint = w?.source === "paint";
+  fields("wall", w, ["source","fit","bright","blur","speed", ...(paint ? ["a","b","angle","pattern"] : [])]);
+  pick("wall.source", w.source, ["file","paint",...BUILT_INS]);
+  for (const key of ["fit","speed"]) pick("wall." + key, w[key], PREFS[key]);
+  for (const key of ["bright","blur"]) range("wall." + key, w[key], ...PREFS[key]);
+  if (paint) {
+    for (const key of ["a","b"]) color("wall." + key, w[key]);
+    range("wall.angle", w.angle, 0, 360, false);
+    pick("wall.pattern", w.pattern, ["plain","glow","hills"]);
+  }
+}
+
+function checkLook(l) {
+  fields("look", l, [...APPEARANCE_KEYS,"preset"], ["skin","parts","decor"]);
+  for (const key of APPEARANCE_KEYS) {
+    const options = PREFS[key] || PREFS.flags;
+    if (typeof options[0] === "number") range("look." + key, l[key], ...options);
+    else pick("look." + key, l[key], options);
+  }
+  pick("look.preset", l.preset, PREFS.themePreset);
+  if (l.preset) pick("look.desktop", l.desktop, [THEME_KITS[l.preset].mode]);
+  if (l.parts !== undefined) {
+    if (l.preset || l.desktop === "classic") throw Error("look.parts 与 look.preset=" + JSON.stringify(l.preset) + " 或 classic 冲突，请清空预设并选用非经典布局，或删除 parts");
+    expect("look.parts", l.parts, Array.isArray(l.parts) && l.parts.length === 3, "time、today、search 各一项");
+    const ids = new Set(LAYOUT_PARTS);
+    l.parts.forEach((p, i) => {
+      const path = "look.parts[" + i + "]";
+      fields(path, p, ["id","x","y","size","visible"]);
+      pick(path + ".id", p.id, [...ids]);
+      ids.delete(p.id);
+      for (const key of ["x","y"]) range(path + "." + key, p[key], 0, 1, false);
+      range(path + ".size", p.size, 30, 300, false);
+      pick(path + ".visible", p.visible, [true,false]);
     });
   }
-
-  if (kind === "theme") {
-    const l = draft.look || {};
-    const look = {
-      surface: l.surface || "custom",
-      desktop: l.desktop || "minimal",
-      side: l.side || "left",
-      palette: l.palette || "original",
-      tone: l.tone || "night",
-      accent: PREFS.accent.includes(l.accent) ? l.accent : nearestOuterAccent(l.skin?.accent || l.accent || "#fadd9c"),
-      glass: Math.round(Number(l.glass ?? 24)),
-      opacity: Math.round(Number(l.opacity ?? 74)),
-      size: Math.round(Number(l.size ?? 100)),
-      space: Math.round(Number(l.space ?? 4)),
-      showClock: l.showClock === "0" ? "0" : "1",
-      showDate: l.showDate === "0" ? "0" : "1",
-      showQuery: l.showQuery === "0" ? "0" : "1",
-      hideDock: l.hideDock === "1" ? "1" : "0",
-      showGuide: l.showGuide === "0" ? "0" : "1",
-      showGlass: l.showGlass === "0" ? "0" : "1",
-      showNames: l.showNames === "0" ? "0" : "1",
-    };
-
-    if (look.surface === "custom") {
-      const s = l.skin || {};
-      look.skin = {
-        version: 1,
-        name: String(s.name || "奇迹王冠").replace(/[<>]/g, "").trim().slice(0, 24),
-        palette: String(s.palette || "帝皇钴蓝 · 王冠金").replace(/[<>]/g, "").trim().slice(0, 24),
-        tone: String(s.tone || "暮光赛场蓝").replace(/[<>]/g, "").trim().slice(0, 24),
-        accent: s.accent || "#ffcb57",
-        text: s.text || "#f2f7ff",
-        panel: s.panel || "#0d1836",
-        field: s.field || "#091229",
-        clock: s.clock || "#ffe7a3",
-        rim: s.rim || "#5b9dff",
-        font: s.font || "line",
-        search: s.search || "halo",
-        button: s.button || "ring",
-        dock: s.dock || "float",
-        material: s.material || "frost",
-        motion: s.motion || "tide",
-        glow: Math.round(Number(s.glow ?? 16)),
-        tracking: Math.round(Number(s.tracking ?? 3)),
-        radius: Math.round(Number(s.radius ?? 18)),
-        density: Math.round(Number(s.density ?? 92)),
-      };
+  if (l.surface === "custom") {
+    if (l.decor !== undefined) throw Error("look.decor 不能与 custom 共用，请使用 look.skin");
+    const s = l.skin;
+    const {labels, colors, choices, ranges} = SKIN_SPECS;
+    fields("look.skin", s, ["version", ...Object.keys({...labels,...colors,...choices,...ranges})]);
+    pick("look.skin.version", s.version, [1]);
+    for (const k in labels) label("look.skin." + k, s[k], 24, true);
+    for (const k in colors) color("look.skin." + k, s[k]);
+    for (const k in choices) pick("look.skin." + k, s[k], Object.keys(choices[k]));
+    for (const k in ranges) range("look.skin." + k, s[k], ...ranges[k].slice(1));
+  } else {
+    if (l.skin !== undefined) throw Error("look.skin 仅供 look.surface = custom 使用");
+    const d = l.decor;
+    if (d !== undefined) {
+      fields("look.decor", d, ["title","border","font","radius","tracking"]);
+      color("look.decor.title", d.title);
+      color("look.decor.border", d.border);
+      pick("look.decor.font", d.font, ["sans","serif","mono"]);
+      range("look.decor.radius", d.radius, 0, 48);
+      range("look.decor.tracking", d.tracking, -3, 14);
     }
-
-    look.preset = l.preset || "";
-    if (!look.preset && look.desktop !== "classic" && LAYOUT_MODES.includes(look.desktop) && Array.isArray(l.parts)) {
-      look.parts = LAYOUT_PARTS.map((id, idx) => {
-        const found = l.parts.find((p) => p?.id === id) || l.parts[idx] || {};
-        return {
-          id,
-          x: Number(Number(found.x ?? 0.172).toFixed(4)),
-          y: Number(Number(found.y ?? (0.086 + idx * 0.1)).toFixed(4)),
-          size: Math.round(Number(found.size ?? (id === "today" ? 98 : id === "time" ? 80 : 54))),
-          visible: Boolean(found.visible ?? true),
-        };
-      });
-    }
-    design.look = look;
   }
+}
 
-  const needsBlob = design.wall?.source === "file";
-  const mime = needsBlob && mediaBlob ? mediaBlob.type : "";
-  const bytes = needsBlob && mediaBlob ? mediaBlob.size : 0;
+function checkItems(items, single) {
+  expect("items", items, Array.isArray(items) && (single ? items.length === 1 : items.length <= 6),
+    single ? "恰好一张工坊卡" : "最多六张工坊卡");
+  items.forEach((w, i) => {
+    const path = "items[" + i + "]";
+    fields(path, w, ["type","text","date","ink","paper","alpha","scale","x","y","style"],
+      ["font","align","tilt","period","dynamic"]);
+    for (const [k, opts] of Object.entries({
+      type:["note","clock","days","date","progress"],style:["soft","tile","pill"],
+      font:["sans","serif","mono"],align:["left","center","right"],period:["day","year"],dynamic:[true,false]
+    })) if (w[k] !== undefined) pick(path + "." + k, w[k], opts);
+    label(path + ".text", w.text, 180, false, true);
+    expect(path + ".date", w.date, typeof w.date === "string" && /^\d{4}-\d\d-\d\d$/.test(w.date) &&
+      Number.isFinite(Date.parse(w.date)) && new Date(w.date).toISOString().slice(0,10) === w.date, "真实日期 YYYY-MM-DD");
+    for (const k of ["ink","paper"]) color(path + "." + k, w[k]);
+    for (const k of ["x","y","alpha"]) range(path + "." + k, w[k], 0, 100, false);
+    range(path + ".scale", w.scale, 60, 180, false);
+    if (w.tilt !== undefined) range(path + ".tilt", w.tilt, -30, 30);
+    if (w.dynamic) {
+      try { expandExpression(w.text); } catch (e) { throw Error(path + ".text " + e.message); }
+    }
+  });
+}
 
-  return { design, manifest: { ...design, mime, bytes } };
+export function checkManifest(data, signature, allowMissing = false) {
+  const kind = data?.kind;
+  pick("kind", kind, ["theme","wall","widget"]);
+  fields("", data, ["kind","name","mime","bytes", ...(kind === "theme" ? ["wall","look","items"] : kind === "wall" ? ["wall"] : ["items"])]);
+  label("name", data.name, 40);
+  if (kind !== "widget") checkWall(data.wall);
+  if (kind === "theme") checkLook(data.look);
+  if (kind !== "wall") checkItems(data.items, kind === "widget");
+  if (signature && (signature === MAGIC_STYLED) !== Boolean(data.look?.skin))
+    throw Error("版本与 look.skin 不符，仅独立风格使用 TABR03");
+  if (data.wall?.source === "file" && !(allowMissing && data.bytes === 0 && data.mime === "")) {
+    pick("mime", data.mime, ALLOWED_MIMES);
+    range("bytes", data.bytes, 1, LIMITS.MAX_MEDIA_BYTES);
+  } else {
+    pick("mime", data.mime, [""]);
+    pick("bytes", data.bytes, [0]);
+  }
+}
+
+export function readDesign(data) {
+  const {mime,bytes,...design} = structuredClone(data);
+  for (const item of design.items || [])
+    item.dynamic ??= !(item.text.includes("{{") || item.text.includes("}}"));
+  return design;
+}
+
+export function buildCleanDesign(draft, mediaBlob) {
+  const {kind, name, wall, items, look} = draft;
+  const design = {kind, name};
+  if (kind !== "widget") design.wall = structuredClone(wall);
+  if (kind !== "wall") {
+    design.items = structuredClone(items);
+    for (const w of design.items || []) {
+      if (w.dynamic === undefined && typeof w.text === "string")
+        w.dynamic = !(w.text.includes("{{") || w.text.includes("}}"));
+    }
+  }
+  if (kind === "theme") design.look = structuredClone(look);
+  const media = design.wall?.source === "file" && mediaBlob;
+  return {design, manifest:{...design, mime:media?.type || "", bytes:media?.size || 0}};
 }
 
 export function validateWorkDetailed(draft, mediaBlob, mediaMeta) {
+  const {manifest,design} = buildCleanDesign(draft, mediaBlob);
   const checks = [];
-  const addCheck = (title, ok, detail) => checks.push({ title, ok: Boolean(ok), detail });
-
-  const { design, manifest } = buildCleanDesign(draft, mediaBlob);
-  const jsonBytes = new TextEncoder().encode(JSON.stringify(manifest));
-  const magic = design.look?.skin ? MAGIC_STYLED : MAGIC_V2;
-
-  // 1. Magic & skin version pairing
-  const magicPairingOk = (magic === MAGIC_STYLED) === Boolean(design.look?.skin);
-  addCheck(
-    "容器版本签名匹配",
-    magicPairingOk,
-    `${magic.trim()} (${design.look?.skin ? "含自定义 skin" : "标准外观"})`
-  );
-
-  // 2. Name & Header byte size
-  const nameOk =
-    design.name.length >= 1 &&
-    design.name.length <= LIMITS.MAX_NAME_LEN &&
-    !CTRL_RE.test(design.name);
-  const headerOk = jsonBytes.length > 0 && jsonBytes.length <= LIMITS.MAX_HEADER;
-  addCheck(
-    "清单头部与作品名",
-    nameOk && headerOk,
-    nameOk
-      ? `${jsonBytes.length} / ${LIMITS.MAX_HEADER} B`
-      : "作品名称需在 1..40 字符之间"
-  );
-
-  // 3. Outer look.accent 5-enum lock (the exact bug caught earlier!)
-  if (design.kind === "theme") {
-    const outerAccentOk = PREFS.accent.includes(design.look.accent);
-    addCheck(
-      "外层 look.accent 5色枚举锁",
-      outerAccentOk,
-      outerAccentOk ? `${design.look.accent} (合法枚举)` : `${design.look.accent} 不在 5 个允许预设内`
-    );
+  const check = (title, ok, detail) => checks.push({title, ok, detail});
+  const magic = manifest.look?.skin ? MAGIC_STYLED : MAGIC_V2;
+  const file = manifest.wall?.source === "file";
+  try {
+    fields("", draft, Object.keys(design));
+    checkManifest(manifest, magic, file && !mediaBlob);
+    manifest.name = manifest.name.trim();
+    check("设计与字段", true, magic.trim() + " · " + manifest.kind);
+  } catch (err) {
+    check("设计与字段", false, err.message);
   }
-
-  // 4. Inner skin fields & hex colors
-  if (design.look?.skin) {
-    const s = design.look.skin;
-    const labelsOk = ["name", "palette", "tone"].every(
-      (k) => typeof s[k] === "string" && s[k].length >= 1 && s[k].length <= 24 && !SKIN_CTRL_RE.test(s[k])
-    );
-    const colorsOk = Object.keys(SKIN_SPECS.colors).every((k) => HEX_RE.test(s[k]));
-    const rangesOk = Object.entries(SKIN_SPECS.ranges).every(
-      ([k, [, min, max]]) => Number.isInteger(s[k]) && s[k] >= min && s[k] <= max
-    );
-    const choicesOk = Object.entries(SKIN_SPECS.choices).every(([k, map]) => Object.hasOwn(map, s[k]));
-    addCheck(
-      "独立皮肤 skin 全字段范围",
-      labelsOk && colorsOk && rangesOk && choicesOk,
-      labelsOk && colorsOk && rangesOk && choicesOk ? "6色 + 6枚举 + 4整数滑块通过" : "存在超界颜色或文本字段"
-    );
-  }
-
-  // 5. Outer appearance ranges & string flags
-  if (design.kind === "theme") {
-    const l = design.look;
-    const flagsOk = ["showClock", "showDate", "showQuery", "hideDock", "showGuide", "showGlass", "showNames"].every(
-      (k) => l[k] === "0" || l[k] === "1"
-    );
-    const numsOk =
-      l.glass >= 0 && l.glass <= 40 &&
-      l.opacity >= 15 && l.opacity <= 90 &&
-      l.size >= 75 && l.size <= 110 &&
-      l.space >= 0 && l.space <= 12;
-    const presetOk = !l.preset || THEME_KITS[l.preset]?.mode === l.desktop;
-    addCheck(
-      "桌面参数与字符串开关",
-      flagsOk && numsOk && presetOk,
-      presetOk ? `glass=${l.glass}, opacity=${l.opacity}%` : `预设 ${l.preset} 与桌面模式 ${l.desktop} 不匹配`
-    );
-  }
-
-  // 6. Parts coordinates
-  if (design.look?.parts) {
-    const partsOk =
-      design.look.parts.length === 3 &&
-      design.look.parts.every(
-        (p) =>
-          LAYOUT_PARTS.includes(p.id) &&
-          p.x >= 0 && p.x <= 1 &&
-          p.y >= 0 && p.y <= 1 &&
-          p.size >= 30 && p.size <= 300 &&
-          typeof p.visible === "boolean"
-      );
-    addCheck("三大核心部件归一化坐标", partsOk, partsOk ? "time / today / search 合法" : "坐标或尺寸超界");
-  }
-
-  // 7. Media payload & pixel cap
-  if (design.wall?.source === "file") {
-    const hasMedia = mediaBlob instanceof Blob && mediaBlob.size > 0;
-    const sizeOk = hasMedia && mediaBlob.size <= LIMITS.MAX_MEDIA_BYTES;
-    const mimeOk = hasMedia && ALLOWED_MIMES.includes(mediaBlob.type);
-    const pixOk = !mediaMeta || (mediaMeta.pixels > 0 && mediaMeta.pixels <= LIMITS.MAX_PIXELS);
-    addCheck(
-      "媒体载荷与像素上限",
-      hasMedia && sizeOk && mimeOk && pixOk,
-      hasMedia
-        ? `${mediaBlob.type} · ${(mediaBlob.size / 1e6).toFixed(2)} MB${mediaMeta ? ` · ${mediaMeta.width}×${mediaMeta.height}` : ""}`
-        : "尚未选择本地图片或视频文件"
-    );
-  } else if (design.kind !== "widget") {
-    addCheck("程序化渐变壁纸参数", HEX_RE.test(design.wall.a) && HEX_RE.test(design.wall.b), `模式: ${design.wall.pattern}`);
-  }
-
-  // 8. Widgets items validation
-  if (design.kind !== "wall") {
-    let widgetsOk = Array.isArray(design.items) && design.items.length <= LIMITS.MAX_WIDGETS;
-    if (design.kind === "widget") widgetsOk = widgetsOk && design.items.length === 1;
-    let exprDetail = `${design.items.length} / 6 个组件`;
-    for (const w of design.items) {
-      const dateValid = /^\d{4}-\d\d-\d\d$/.test(w.date) && Number.isFinite(Date.parse(w.date));
-      if (!dateValid || !HEX_RE.test(w.ink) || !HEX_RE.test(w.paper)) widgetsOk = false;
-      if (w.dynamic) {
-        try {
-          expandExpression(w.text);
-        } catch (err) {
-          widgetsOk = false;
-          exprDetail = err.message;
-        }
-      }
-    }
-    addCheck("工坊组件与动态表达式", widgetsOk, exprDetail);
-  }
-
-  const allOk = checks.every((c) => c.ok);
-  return {
-    ok: allOk,
-    checks,
-    magic,
-    headerBytes: jsonBytes.length,
-    payloadBytes: manifest.bytes,
-    totalBytes: 12 + jsonBytes.length + manifest.bytes,
-    manifest,
-  };
+  const headerBytes = new TextEncoder().encode(JSON.stringify(manifest)).length;
+  check("UTF-8 清单", headerBytes <= LIMITS.MAX_HEADER, headerBytes + " / 32768 B");
+  if (file) check("原始媒体", Boolean(mediaMeta && mediaMeta.bytes === manifest.bytes &&
+    mediaMeta.mime === manifest.mime && mediaMeta.pixels > 0 && mediaMeta.pixels <= LIMITS.MAX_PIXELS),
+    mediaMeta ? manifest.mime + " · " + mediaMeta.width + "×" + mediaMeta.height : "wall.source = file，请在壁纸中选择图片或视频");
+  if (manifest.items && checks[0].ok) check("工坊卡", true, manifest.items.length + (manifest.kind === "theme" ? " / 6 张" : " / 1 张"));
+  return {ok:checks.every(c => c.ok), checks, magic, headerBytes, payloadBytes:manifest.bytes,
+    totalBytes:12 + headerBytes + manifest.bytes, manifest};
 }
 
 /* ---------- Binary Pack & Unpack (1:1 with studioPack.pack / unpack) ---------- */
@@ -617,8 +556,7 @@ export async function packTabrarium(draft, mediaBlob, mediaMeta) {
     throw new Error(`校验未通过：${firstErr.title}（${firstErr.detail}）`);
   }
   if (report.manifest.wall?.source === "file" && mediaBlob) {
-    const sig = await checkMediaSignature(mediaBlob, mediaBlob.type);
-    if (!sig.ok) throw new Error(sig.reason);
+    await probeMediaDimensions(mediaBlob);
   }
 
   const jsonBytes = new TextEncoder().encode(JSON.stringify(report.manifest));
@@ -634,25 +572,26 @@ export async function packTabrarium(draft, mediaBlob, mediaMeta) {
 
 export async function unpackTabrarium(file) {
   if (!file || file.size < 12 || file.size > LIMITS.MAX_MEDIA_BYTES + LIMITS.MAX_HEADER + 12) {
-    throw new Error(`文件为空或超过 ${Math.round(LIMITS.MAX_MEDIA_BYTES / (1024 * 1024))} MB 上限`);
+    throw new Error(`文件头不足 12 字节或总长超过媒体与清单上限，媒体最多 ${Math.round(LIMITS.MAX_MEDIA_BYTES / (1024 * 1024))} MB 上限`);
   }
   const head = await file.slice(0, 12).arrayBuffer();
   const signature = new TextDecoder().decode(head.slice(0, 8));
   if (![MAGIC_V2, MAGIC_LEGACY, MAGIC_STYLED].includes(signature)) {
-    throw new Error("无法识别作品包魔数签名，请使用有效的 .tabrarium 文件");
+    throw new Error("未知版本或签名损坏，仅支持 TABR01 / 02 / 03");
   }
   const jsonLen = new DataView(head).getUint32(8, false);
   if (jsonLen <= 0 || jsonLen > LIMITS.MAX_HEADER || file.size < 12 + jsonLen) {
-    throw new Error("作品包头部长度异常或已损坏");
+    throw new Error("清单长度 " + jsonLen + " B，应为 1 至 32768 B，且文件不得截断");
   }
 
   let data;
   try {
-    data = JSON.parse(await file.slice(12, 12 + jsonLen).text());
+    data = JSON.parse(new TextDecoder("utf-8", {fatal:true}).decode(await file.slice(12, 12 + jsonLen).arrayBuffer()));
   } catch {
     throw new Error("JSON 作品清单解析失败");
   }
 
+  checkManifest(data, signature);
   const expectedPayload = file.size - 12 - jsonLen;
   if (data.bytes !== expectedPayload) {
     throw new Error(`媒体字节数不匹配：清单声明 ${data.bytes} B，实际载荷 ${expectedPayload} B`);

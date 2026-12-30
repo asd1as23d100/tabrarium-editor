@@ -5,7 +5,10 @@
  * Smart Magnetic Auto-Snapping Guides, .tabrarium Round-Trip Unpack/Pack.
  */
 
+import {attachPreview,previewSkin,askName} from "./preview.js?v=studio10";
+import {saveLocal,listLocal,loadLocal,prepareProject,parseProject,makeProject} from "./projects.js?v=studio10";
 import {
+  BUILT_INS, PREFS, checkManifest, readDesign,
   LIMITS,
   OUTER_ACCENTS,
   THEME_KITS,
@@ -26,16 +29,16 @@ import {
   validateWorkDetailed,
   packTabrarium,
   unpackTabrarium,
-} from "./tabrarium-protocol.js?v=pwa8";
+} from "./tabrarium-protocol.js?v=studio10";
 
 import {
   contrastRatio,
   extractPaletteFromSource,
   buildWallpaperPrompt,
   buildUniversalAgentPrompt,
-} from "./palette-prompt.js?v=pwa8";
+} from "./palette-prompt.js?v=studio10";
 
-import { DynamicFxCompositor } from "./fx-compositor.js?v=pwa8";
+import { DynamicFxCompositor } from "./fx-compositor.js?v=studio10";
 
 const $ = (id) => document.getElementById(id);
 
@@ -344,7 +347,7 @@ const state = {
   showSafeZone: false,
   pureWallView: false,
   inspectorOpen: true,
-  uiTheme: localStorage.getItem(THEME_STORAGE_KEY) || "light",
+  uiTheme: (() => { try { return localStorage.getItem(THEME_STORAGE_KEY) || "light"; } catch { return "light"; } })(),
   activeTab: "layout",
   isRecording: false,
   jsonFocused: false,
@@ -416,16 +419,19 @@ function setViewMode(mode) {
   if (inEditor) {
     syncAll();
   } else {
+    $("tbWallVideo").pause();
     clearSnapGuides();
     renderRecentList();
   }
 }
 
 async function closeCurrentProject() {
+  if (!allowReplace()) return;
+  timeline = []; saved = localRef = null; cursor = -1; pendingJson = false; importSeq++; $("loading").hidden = true;
   state.hasProject = false;
   state.selectedWidgetIdx = -1;
   fx.setConfig({ preset: "none" });
-  await setMediaBlob(null);
+  setMedia(null,null);
   state.draft = createBlankThemeDraft(false);
   $("workNameInput").value = "";
   setViewMode("welcome");
@@ -489,85 +495,403 @@ function renderRecentList() {
     // ignore
   }
   wrap.innerHTML = extra + baseHtml;
-  $("welcomeTutorialBtn").addEventListener("click", () => ($("tutorialModal").hidden = false));
+  $("welcomeTutorialBtn").addEventListener("click", () => ($("tutorialModal").showModal()));
   $("welcomePromptBtn").addEventListener("click", () => {
     navigator.clipboard?.writeText(buildUniversalAgentPrompt(state.draft.name));
     notify("已复制 AI 全流程制作提示词（含 look.accent 枚举锁）");
   });
 }
 
-/* ---------- Project File (.tabrariumproj) Save / Open ---------- */
-function blobToDataUrl(blob) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(blob);
-  });
+const initialFx = {...fx.config};
+let timeline = [], cursor = -1, saved = null, localRef = null;
+let pendingJson = false, importSeq = 0, coalesce = null, dragStart = null;
+let preview;
+let saving = false, jsonBase = null, previewPaused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function capture() {
+  const draft = structuredClone(state.draft);
+  const fxConfig = {...fx.config};
+  return {draft,fxConfig,blob:state.mediaBlob,meta:state.mediaMeta,index:state.selectedWidgetIdx,
+    key:JSON.stringify([draft,fxConfig])};
+}
+function dirty() {
+  return state.hasProject && (pendingJson || saved !== timeline[cursor]);
+}
+function refreshHistory() {
+  $("undoEdit").disabled = cursor <= 0 || pendingJson;
+  $("redoEdit").disabled = cursor >= timeline.length - 1 || pendingJson;
+  $("cancelJson").disabled = !pendingJson;
+  $("draftStatus").textContent = saving ? "正在保存" : pendingJson ? "JSON 未应用" : dirty() ? "未保存" : localRef ? "本机已保存" : "已打开";
+}
+function track() {
+  if (!state.hasProject || dragStart) return;
+  const next = capture(), prev = timeline[cursor];
+  if (next.key !== prev?.key || next.blob !== prev?.blob) {
+    const target = document.activeElement;
+    const field = target?.matches("input[type=text],input[type=range],input[type=color]") ? target : null;
+    const merge = field && field === coalesce && cursor > 0 && prev !== saved;
+    timeline.splice(merge ? cursor : cursor + 1, Infinity, next);
+    if (timeline.length > 50) timeline.shift();
+    cursor = timeline.length - 1;
+    coalesce = field;
+  }
+  refreshHistory();
+}
+function allowReplace() {
+  if (state.isRecording || saving || $("naming").open) { notify("正在处理工程，请稍后重试"); return false; }
+  return !dirty() || confirm("当前修改尚未保存，放弃并继续？取消可返回保存草稿。");
+}
+function setMedia(blob, meta) {
+  if (blob === state.mediaBlob) return;
+  const img = $("tbWallImg"), vid = $("tbWallVideo");
+  const url = blob ? URL.createObjectURL(blob) : null;
+  vid.pause();
+  vid.removeAttribute("src");
+  vid.load();
+  img.removeAttribute("src");
+  if (state.mediaUrl) URL.revokeObjectURL(state.mediaUrl);
+  state.mediaBlob = blob;
+  state.mediaMeta = meta;
+  state.mediaUrl = url;
+  $("menuExtractMedia").disabled = !blob;
+  if (url) (meta.isVideo ? vid : img).src = url;
+}
+function resetSession({draft,blob=null,meta=null,fxConfig}, ref=null, opened=false) {
+  importSeq++;
+  $("loading").hidden = true;
+  pendingJson = false;
+  coalesce = dragStart = saved = null;
+  localRef = ref;
+  timeline = [];
+  cursor = -1;
+  state.hasProject = true;
+  state.draft = draft;
+  state.pureWallView = false;
+  preview.reset();
+  state.selectedWidgetIdx = draft.items?.length ? 0 : -1;
+  fx.setConfig(initialFx);
+  if (fxConfig) fx.setConfig(fxConfig);
+  setMedia(blob,meta);
+  setViewMode("editor");
+  switchTab(draft.kind === "widget" ? "widgets" : draft.kind === "wall" || !blob && draft.wall.source === "file" ? "media" : "layout");
+  if (opened) saved = timeline[cursor];
+  refreshHistory();
+}
+function restore(entry) {
+  state.draft = structuredClone(entry.draft);
+  state.selectedWidgetIdx = entry.index;
+  fx.setConfig(entry.fxConfig);
+  setMedia(entry.blob, entry.meta);
+  coalesce = null;
+  syncAll();
+}
+function step(delta) {
+  if (!timeline[cursor+delta] || pendingJson || dragStart) return;
+  document.activeElement?.blur();
+  restore(timeline[cursor += delta]);
+}
+function reportFailure(message) {
+  $("problemText").textContent = message;
+  if (!$("problem").open) $("problem").showModal();
+}
+async function nameOutput(action) {
+  if (!state.hasProject || saving || $("naming").open) return;
+  if (pendingJson) {
+    setViewMode("editor"); switchTab("protocol");
+    notify("请先应用或取消 JSON 修改"); return;
+  }
+  if (state.isRecording || !$("loading").hidden) return notify("请等当前素材处理完成");
+  if (state.view !== "editor") setViewMode("editor");
+  track();
+  const entry=timeline[cursor];
+  const result=await askName(action,entry,{review:preview.review,hasFx:fx.isActive()});
+  if (!result) return;
+  if (entry !== timeline[cursor]) return notify("作品已变更，请重新确认名称");
+  if (action !== "media" && state.draft.name!==result.name) {
+    state.draft.name=result.name;
+    $("workNameInput").value=result.name;
+    $("resumeProjectName").textContent=result.name;
+    syncAll();
+  }
+  return result;
+}
+
+async function persist(copy = false) {
+  if (!await nameOutput(copy?"copy":"draft")) return;
+  const entry = timeline[cursor];
+  saving = true;
+  $("saveDraft").disabled = true;
+  $("draftStatus").textContent = "正在保存";
+  try {
+    const {draft,blob,fxConfig} = entry;
+    await prepareProject(entry);
+    localRef = await saveLocal({draft,blob,fxConfig},copy ? null : localRef);
+    saved = entry;
+    notify(entry === timeline[cursor] ? "草稿已保存在此浏览器，可在首页重新打开" : "先前版本已保存，最新编辑仍待保存");
+    renderDrafts();
+  } catch (e) {
+    reportFailure((e.name === "QuotaExceededError" ? "本机空间不足" : e.message) +
+      "。原草稿未覆盖，可重试、另存副本或下载工程。");
+  } finally {
+    saving = false;
+    $("saveDraft").disabled = false;
+    refreshHistory();
+  }
+}
+async function renderDrafts() {
+  const list = $("localDrafts");
+  try {
+    const rows = await listLocal();
+    list.replaceChildren();
+    for (const row of rows) {
+      const btn = document.createElement("button");
+      btn.className = "welcome-list-btn";
+      btn.textContent = (row.name || "未命名") + " · " + new Date(row.updated).toLocaleString();
+      btn.onclick = () => receive(async () => {
+        const data = await loadLocal(row.id);
+        const snapshot = await prepareProject(data);
+        return () => {
+          if (allowReplace()) resetSession(snapshot, {id:data.id,revision:data.revision}, true);
+        };
+      });
+      list.append(btn);
+    }
+    if (!rows.length) list.textContent = "暂无本机草稿";
+  } catch { list.textContent = "本机存储不可用，仍可下载工程"; }
 }
 
 async function saveProjectFile() {
+  const output=await nameOutput("project");
+  if (!output) return;
   try {
-    const proj = {
-      format: "tabrarium-studio-project-v1",
-      savedAt: new Date().toISOString(),
-      draft: state.draft,
-      fxConfig: fx.config,
-      media: null,
-    };
-
-    if (state.mediaBlob && state.draft.wall?.source === "file") {
-      if (state.mediaBlob.size <= 64 * 1024 * 1024) {
-        proj.media = {
-          mime: state.mediaBlob.type,
-          dataUrl: await blobToDataUrl(state.mediaBlob),
-        };
-      } else {
-        notify("媒体超过 64 MB，工程文件已保存全部配置（下次打开需重新拖入视频）");
-      }
-    }
-
-    const blob = new Blob([JSON.stringify(proj, null, 2)], { type: "application/json" });
-    const safeName = (state.draft.name || "未命名工程").replace(/[\\/:*?"<>|]/g, "-");
-    const url = URL.createObjectURL(blob);
+    const entry = capture();
+    await prepareProject(entry);
+    const file = await makeProject(entry);
     const a = document.createElement("a");
+    const url = URL.createObjectURL(file);
     a.href = url;
-    a.download = `${safeName}.tabrariumproj`;
+    a.download = output.filename;
     a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 15000);
-    saveRecentEntry(state.draft.name, state.draft.kind);
-    notify(`已保存工程文件「${safeName}.tabrariumproj」`);
-  } catch (err) {
-    notify(`保存工程失败：${err.message}`);
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    notify(entry.blob?.size > 64*1024*1024 ? "已请求下载含原片的大工程，请用候选版打开" : "已请求下载工程，请检查下载结果");
+  } catch (err) { reportFailure("工程下载失败，修改仍保留。" + err.message); }
+}
+
+async function receive(prepare) {
+  const id = ++importSeq;
+  const before = timeline[cursor];
+  $("loading").hidden = false;
+  try {
+    const commit = await prepare();
+    if (id !== importSeq) return;
+    if ($("naming").open) return;
+    if (before !== timeline[cursor] || pendingJson || saving || state.isRecording || dragStart)
+      throw Error("当前工程正在编辑或已被修改，请完成后重新选择文件");
+    commit();
+  } catch (e) {
+    if (id === importSeq) reportFailure("无法打开，请保留源稿。" + e.message);
+  } finally {
+    if (id === importSeq) $("loading").hidden = true;
   }
 }
 
-async function openProjectFile(file) {
-  try {
-    const text = await file.text();
-    const proj = JSON.parse(text);
-    if (!proj.draft || typeof proj.draft !== "object") {
-      throw new Error("无效的工程文件结构");
-    }
-    state.draft = proj.draft;
-    state.hasProject = true;
-    if (proj.fxConfig) fx.setConfig(proj.fxConfig);
-    state.selectedWidgetIdx = state.draft.items?.length ? 0 : -1;
-
-    if (proj.media?.dataUrl) {
-      const resp = await fetch(proj.media.dataUrl);
+function fileWall(wall) {
+  const {fit,bright,blur,speed} = wall || createBlankThemeDraft().wall;
+  return {source:"file",fit,bright,blur,speed};
+}
+function openNewProject(useGradient = false, widget = false) {
+  if (!allowReplace()) return;
+  const draft = widget ? {name:"新建桌面组件",kind:"widget",items:[newCard()]} : createBlankThemeDraft(useGradient);
+  resetSession({draft});
+  switchTab(widget ? "widgets" : useGradient ? "skin" : "media");
+}
+function newCard() {
+  return {type:"note", text:"{{hour < 12 ? '早安' : '你好'}} · {{time}}", dynamic:true,
+    date:"2026-12-31", ink:"#f8fafc", paper:"#0f172a", alpha:72, scale:110,
+    x:50, y:50, style:"soft", font:"sans", align:"center"};
+}
+function loadDemoPreset(key) {
+  const preset = DEMO_PRESETS[key];
+  if (!preset) return;
+  receive(async () => {
+    let blob = null;
+    if (preset.assetUrl) {
+      const resp = await fetch(preset.assetUrl);
+      if (!resp.ok) throw Error("示范素材未加载");
       const raw = await resp.blob();
-      await setMediaBlob(raw.slice(0, raw.size, proj.media.mime || raw.type));
-    } else {
-      await setMediaBlob(null);
+      blob = raw.slice(0,raw.size,preset.assetMime);
     }
-
-    setViewMode("editor");
-    saveRecentEntry(state.draft.name, state.draft.kind);
-    notify(`已打开工程「${state.draft.name}」`);
-  } catch (err) {
-    notify(`打开工程失败：${err.message}`);
+    const meta = blob && await probeMediaDimensions(blob);
+    return () => {
+      if (!allowReplace()) return;
+      $("aiSubjectInput").value = preset.aiSubject;
+      $("aiStyleSelect").value = preset.aiStyle;
+      $("aiMoodSelect").value = preset.aiMood;
+      resetSession({draft:structuredClone(preset.draft),blob,meta,fxConfig:{preset:preset.fxPreset}});
+    };
+  });
+}
+function handleIncomingFile(file) {
+  if (!file) return;
+  receive(async () => {
+    if (/\.(tabrariumproj|json)$/i.test(file.name)) {
+      const project = await parseProject(file);
+      return () => { if (allowReplace()) resetSession(project,null,true); };
+    }
+    if (/\.tabrarium$/i.test(file.name)) {
+      const {data,blob,mediaMeta,signature} = await unpackTabrarium(file);
+      const draft = readDesign(data);
+      return () => {
+        if (!allowReplace()) return;
+        resetSession({draft,blob,meta:mediaMeta},null,true);
+        notify("已打开 " + signature + " · " + draft.name);
+      };
+    }
+    const meta = await probeMediaDimensions(file);
+    return () => {
+      if (state.view !== "editor") {
+        if (allowReplace()) resetSession({draft:createBlankThemeDraft(),blob:file,meta});
+      } else {
+        if (state.draft.kind === "widget") return notify("独立工坊组件不带媒体，请先切换到主题");
+        state.draft.wall = fileWall(state.draft.wall);
+        fx.setConfig({preset:"none"});
+        setMedia(file,meta);
+        syncAll();
+        notify("已载入原片，保留当前配色");
+      }
+    };
+  });
+}
+function bindEditing() {
+  renderDrafts();
+  $("previewMotion").onclick = () => { previewPaused = !previewPaused; syncPlayback(); };
+  $("undoEdit").onclick = () => step(-1);
+  $("redoEdit").onclick = () => step(1);
+  $("saveDraft").onclick = () => persist();
+  $("duplicateDraft").onclick = () => persist(true);
+  $("cancelImport").onclick = () => { importSeq++; $("loading").hidden = true; };
+  window.addEventListener("beforeunload", e => {
+    if (dirty() || saving || state.isRecording) { e.preventDefault(); e.returnValue = true; }
+  });
+  window.addEventListener("pagehide", e => {
+    if (!e.persisted && state.mediaUrl) URL.revokeObjectURL(state.mediaUrl);
+  });
+  document.addEventListener("focusout", () => { coalesce = null; });
+  window.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !$("loading").hidden) $("cancelImport").click();
+    if (state.view !== "editor" || e.isComposing || !(e.ctrlKey || e.metaKey) ||
+      e.target.matches("input,textarea,select") || document.querySelector("dialog[open]")) return;
+    if (["z","y"].includes(e.key.toLowerCase())) {
+      e.preventDefault();
+      step(e.shiftKey || e.key.toLowerCase() === "y" ? 1 : -1);
+    }
+  });
+  for (const k of BUILT_INS) $("wallSourceSelect").add(new Option("内置 · " + k,k));
+  for (const [k,v] of Object.entries(THEME_KITS)) $("surface").add(new Option(v.name,k));
+  $("problem").onclose = () => {
+    if ($("problemText").textContent.startsWith("JSON 未应用")) $("manifestJsonEditor").focus();
+  };
+  $("surface").onchange = e => {
+    const l = state.draft.look;
+    if ((l.skin || l.decor) && !confirm("切换风格会移除原风格的专属参数，可撤销。继续？")) {
+      e.target.value = l.surface;
+      return;
+    }
+    l.surface = e.target.value;
+    delete l.skin;
+    delete l.decor;
+    if (l.surface === "custom") l.skin = createBlankThemeDraft().look.skin;
+    syncAll();
+  };
+  for (const k of ["palette","tone"]) {
+    for (const v of PREFS[k]) $(k).add(new Option(v,v));
+    const names={original:"原始",mint:"薄荷绿",sky:"晴空蓝",apricot:"杏橙",pink:"樱花粉",lilac:"薰衣草",classic:"经典",mist:"雾白",night:"夜色",system:"跟随系统"};
+    for (const option of $(k).options) option.textContent=names[option.value];
+    $(k).onchange = e => { state.draft.look[k] = e.target.value; syncAll(); };
   }
+  $("wgDynamic").onchange = e => {
+    state.draft.items[state.selectedWidgetIdx].dynamic = e.target.checked;
+    syncAll();
+  };
+  $("wgAlign").onchange = e => {
+    state.draft.items[state.selectedWidgetIdx].align = e.target.value;
+    syncAll();
+  };
+  for (const [id,delta] of [["moveUp",-1],["moveDown",1]]) $(id).onclick = () => {
+    const i = state.selectedWidgetIdx, items = state.draft.items;
+    if (!items[i+delta]) return;
+    [items[i],items[i+delta]] = [items[i+delta],items[i]];
+    state.selectedWidgetIdx += delta;
+    syncAll();
+  };
+  for (const id of ["fxProtectSafeZone","fxDurationSelect","fxPresetSelect","fxCountRange","fxBloomRange","fxTwinkleRange","fxCameraRange"]) {
+    $(id).addEventListener("change", track);
+  }
+  $("manifestJsonEditor").oninput = () => {
+    if (!pendingJson) jsonBase = timeline[cursor];
+    pendingJson = true;
+    refreshHistory();
+  };
+  $("cancelJson").onclick = () => {
+    pendingJson = false;
+    state.jsonFocused = false;
+    syncAll();
+    $("manifestJsonEditor").focus();
+  };
+  for (const b of document.querySelectorAll(".insp-tab")) b.onkeydown = e => {
+    if (!["ArrowLeft","ArrowRight"].includes(e.key)) return;
+    e.preventDefault();
+    const tabs = [...document.querySelectorAll(".insp-tab:enabled")];
+    const next = tabs[(tabs.indexOf(b) + (e.key === "ArrowRight" ? 1 : tabs.length-1)) % tabs.length];
+    next.click();
+    next.focus();
+  };
+}
+function syncKind() {
+  const {kind,look,wall} = state.draft;
+  const allowed = {layout:kind === "theme",skin:kind === "theme",media:!!wall,widgets:!!state.draft.items,protocol:true};
+  for (const b of document.querySelectorAll(".insp-tab")) b.disabled = !allowed[b.dataset.tab];
+  if (!allowed[state.activeTab]) switchTab(kind === "widget" ? "widgets" : "media");
+  $("surface").value = look?.surface || "custom";
+  $("palette").value = look?.palette || "original";
+  $("tone").value = look?.tone || "classic";
+  $("paneSkin").classList.toggle("builtin", !look?.skin);
+  $("btnAutoExtractStage").disabled = $("btnAutoPaletteInspector").disabled =
+    !look?.skin || BUILT_INS.includes(wall?.source);
+  $("cardHeading").textContent = kind === "widget" ? "独立工坊卡 · 1 张" : "工坊卡片 · " + (state.draft.items?.length || 0) + " / 6";
+  $("btnAddWidget").disabled = kind !== "theme" || state.draft.items?.length >= 6;
+  $("btnExtractRawMedia").disabled = !state.mediaBlob;
+  $("modeNote").textContent = kind === "widget" ? "独立工坊卡 · 不包含本机应用数据" :
+    BUILT_INS.includes(wall?.source) ? "内置引用 · 请在扩展核对原图是否可用" :
+    kind === "wall" ? "独立壁纸 · 不包含布局与组件" :
+    look.skin ? "独立风格 · TABR03" : "内置风格 · TABR02 · 近似预览";
+  $("partsEditorSection").inert = !!look?.preset || look?.desktop === "classic";
+}
+function changeKind(kind) {
+  const d = state.draft;
+  if (kind === d.kind) return;
+  if (kind !== "theme" && !confirm("仅保留" + (kind === "wall" ? "壁纸" : "选中的一张工坊卡") + "。其他内容可用撤销恢复，建议先保存草稿。继续？")) return;
+  d.kind = kind;
+  if (kind === "widget") {
+    d.items = [d.items?.[state.selectedWidgetIdx] || d.items?.[0] || newCard()];
+    state.selectedWidgetIdx = 0;
+    delete d.wall;
+    setMedia(null,null);
+    fx.setConfig(initialFx);
+  } else d.wall ??= createBlankThemeDraft(true).wall;
+  if (kind === "wall") { delete d.items; state.selectedWidgetIdx = -1; }
+  else d.items ??= [];
+  if (kind !== "theme") delete d.look;
+  else d.look ??= createBlankThemeDraft().look;
+  syncAll();
+  switchTab(kind === "theme" ? "layout" : kind === "widget" ? "widgets" : "media");
+}
+function syncPlayback() {
+  const vid = $("tbWallVideo");
+  $("previewMotion").hidden = !state.mediaMeta?.isVideo && !fx.isActive();
+  $("previewMotion").textContent = previewPaused ? "播放预览" : "暂停预览";
+  if (state.view !== "editor" || vid.hidden || document.hidden || previewPaused) vid.pause();
+  else if (vid.paused && state.mediaMeta?.isVideo) vid.play().catch(() => {});
 }
 
 /* ---------- Smart Magnetic Auto-Snapping Engine ---------- */
@@ -795,7 +1119,7 @@ function initDynamicForms() {
   }
 
   const choiceLabels = {
-    font: "时间字体",
+    font: "时钟与日期字体",
     search: "搜索框",
     button: "按钮形态",
     dock: "Dock 底座",
@@ -838,21 +1162,26 @@ function initDynamicForms() {
       <div class="field-grid-3">
         <div class="field-row">
           <label class="field-label" for="partX_${id}"><span>X</span><span id="partXVal_${id}" class="field-val">0.17</span></label>
-          <input type="range" id="partX_${id}" min="0.02" max="0.98" step="0.002" value="0.172" />
+          <input type="range" id="partX_${id}" min="0" max="1" step="0.001" value="0.172" />
         </div>
         <div class="field-row">
           <label class="field-label" for="partY_${id}"><span>Y</span><span id="partYVal_${id}" class="field-val">0.09</span></label>
-          <input type="range" id="partY_${id}" min="0.02" max="0.94" step="0.002" value="0.086" />
+          <input type="range" id="partY_${id}" min="0" max="1" step="0.001" value="0.086" />
         </div>
         <div class="field-row">
           <label class="field-label" for="partSize_${id}"><span>字号%</span><span id="partSizeVal_${id}" class="field-val">80</span></label>
-          <input type="range" id="partSize_${id}" min="35" max="180" step="1" value="80" />
+          <input type="range" id="partSize_${id}" min="30" max="300" step="1" value="80" />
         </div>
       </div>
     `;
     partsWrap.appendChild(card);
 
-    const getPart = () => state.draft.look?.parts?.find((p) => p.id === id);
+    const getPart = () => {
+      const l = state.draft.look;
+      if (!l || l.preset || l.desktop === "classic") return;
+      l.parts ??= createBlankThemeDraft().look.parts;
+      return l.parts.find(p => p.id === id);
+    };
     card.querySelector(`#partVis_${id}`).addEventListener("change", (e) => {
       const p = getPart();
       if (p) p.visible = e.target.checked;
@@ -872,51 +1201,10 @@ function initDynamicForms() {
   }
 }
 
-/* ---------- Media Loading ---------- */
-async function setMediaBlob(blob) {
-  if (state.mediaUrl) {
-    URL.revokeObjectURL(state.mediaUrl);
-    state.mediaUrl = null;
-  }
-  state.mediaBlob = blob;
-  state.mediaMeta = null;
-
-  const img = $("tbWallImg");
-  const vid = $("tbWallVideo");
-  img.hidden = true;
-  vid.hidden = true;
-  vid.pause();
-
-  $("menuExtractMedia").disabled = !state.hasProject || !blob;
-
-  if (!blob) {
-    if (state.view === "editor") syncAll();
-    return;
-  }
-
-  const meta = await probeMediaDimensions(blob);
-  state.mediaMeta = meta;
-  state.mediaUrl = URL.createObjectURL(blob);
-
-  if (meta.isVideo) {
-    vid.src = state.mediaUrl;
-    vid.hidden = false;
-    vid.playbackRate = Number(state.draft.wall?.speed || 1);
-    vid.play().catch(() => {});
-  } else {
-    await new Promise((resolve) => {
-      img.onload = resolve;
-      img.onerror = resolve;
-      img.src = state.mediaUrl;
-    });
-    img.hidden = false;
-  }
-  if (state.view === "editor") syncAll();
-}
 
 function getActiveDrawableSource() {
   if (state.draft.wall?.source === "paint") return $("tbPaintCanvas");
-  if (state.mediaMeta?.isVideo) return $("tbWallVideo");
+  if (state.mediaMeta?.isVideo) return $("tbWallVideo").readyState >= 2 ? $("tbWallVideo") : null;
   const img = $("tbWallImg");
   if (!img.hidden && img.naturalWidth > 0) return img;
   return null;
@@ -948,6 +1236,11 @@ function syncStageVisuals() {
     vid.hidden = true;
     paintProceduralWall(paintCanvas, w, 1280, 720);
     mediaLayer.style.filter = `brightness(${w.bright}%) blur(${w.blur}px)`;
+  } else if (BUILT_INS.includes(w.source)) {
+    blankPrompt.hidden = img.hidden = vid.hidden = true;
+    paintCanvas.hidden = false;
+    paintProceduralWall(paintCanvas,{a:"#1e293b",b:"#334155",angle:145,pattern:"plain"});
+    mediaLayer.style.filter = "none";
   } else {
     paintCanvas.hidden = true;
     if (state.mediaMeta?.isVideo) {
@@ -978,11 +1271,14 @@ function syncStageVisuals() {
   fx.setConfig({ safeSide: side });
 
   const hud = $("tbHudLayer");
-  const hasMediaOrPaint = d.kind === "widget" || w.source === "paint" || Boolean(state.mediaUrl);
-  hud.classList.toggle("is-hidden", state.pureWallView || d.kind === "wall" || !hasMediaOrPaint);
+  const hasMediaOrPaint = d.kind === "widget" || w.source !== "file" || Boolean(state.mediaUrl);
+  hud.inert = state.pureWallView || d.kind === "wall" || !hasMediaOrPaint;
+  hud.classList.toggle("is-hidden",hud.inert);
 
   if (l && d.kind === "theme") {
-    const s = l.skin || DEMO_PRESETS.teio.draft.look.skin;
+    const s = previewSkin(l,createBlankThemeDraft().look.skin);
+    hud.dataset.motion = s.motion;
+    hud.dataset.surface = l.surface;
     hud.dataset.search = s.search;
     hud.dataset.button = s.button;
     hud.dataset.dock = s.dock;
@@ -992,9 +1288,9 @@ function syncStageVisuals() {
 
     const faceMap = {
       line: '"Segoe UI Light",system-ui,sans-serif',
-      sans: '-apple-system,"PingFang SC","Microsoft YaHei",sans-serif',
-      serif: 'Georgia,"Songti SC",serif',
-      mono: 'ui-monospace,Consolas,monospace',
+      sans: '"Segoe UI",system-ui,sans-serif',
+      serif: 'Georgia,serif',
+      mono: 'Consolas,monospace',
     };
 
     hud.style.setProperty("--skin-panel", s.panel);
@@ -1077,11 +1373,12 @@ function syncStageVisuals() {
     $("partToday").hidden = true;
     $("partSearch").hidden = true;
     $("tbHeaderBar").hidden = true;
-    $("tbDockZone").hidden = true;
+    $("tbDockZone").hidden = $("tbDockGuide").hidden = true;
     $("tbShelf").hidden = true;
     $("tbClassicSection").hidden = true;
   }
 
+  syncPlayback();
   renderStageWidgets();
 }
 
@@ -1148,9 +1445,26 @@ function renderStageWidgets() {
 
     wrap.appendChild(card);
   });
+  // Keep the centre coordinates intact in the file. Only correct overflow in the preview.
+  fitCards();
+}
+
+function fitCards() {
+  const box = $("tbWidgetsContainer");
+  const bounds = $("tbStage").getBoundingClientRect();
+  if (!bounds.width || !bounds.height) return;
+  const cards = [...box.children];
+  for (const card of cards) card.style.translate = "";
+  const rects = cards.map(card => card.getBoundingClientRect());
+  rects.forEach((rect,i) => {
+    const dx = Math.max(bounds.left + 6 - rect.left, Math.min(0,bounds.right - rect.right - 6));
+    const dy = Math.max(bounds.top + 6 - rect.top, Math.min(0,bounds.bottom - rect.bottom - 6));
+    cards[i].style.translate = dx + "px " + dy + "px";
+  });
 }
 
 function syncInspectorControls() {
+  syncKind();
   const d = state.draft;
   const w = d.wall || {};
   const l = d.look || createBlankThemeDraft().look;
@@ -1180,8 +1494,10 @@ function syncInspectorControls() {
     l.desktop === "classic" ? "经典常显固定居中" : l.preset ? "由预设接管" : "可拖拽磁吸";
   $("partsEditorSection").style.opacity = l.preset || l.desktop === "classic" ? "0.45" : "1";
 
-  if (l.parts) {
-    for (const p of l.parts) {
+  if (d.look) {
+    const parts = l.preset ? THEME_KITS[l.preset].parts.map(([x,y,size],i) => ({id:LAYOUT_PARTS[i],x,y,size,visible:true})) :
+      l.parts || createBlankThemeDraft().look.parts;
+    for (const p of parts) {
       if ($(`partX_${p.id}`)) {
         $(`partX_${p.id}`).value = p.x;
         $(`partXVal_${p.id}`).textContent = p.x.toFixed(3);
@@ -1298,10 +1614,15 @@ function syncWidgetsInspector() {
   $("widgetFormFields").style.display = active ? "flex" : "none";
   if (!active) return;
 
+  $("btnDeleteWidget").disabled = state.draft.kind === "widget";
+  $("wgDynamic").checked = active.dynamic !== false;
+  $("wgAlign").value = active.align || "center";
+  $("moveUp").disabled = state.selectedWidgetIdx <= 0;
+  $("moveDown").disabled = state.selectedWidgetIdx >= list.length - 1;
   $("wgTypeSelect").value = active.type;
   $("wgStyleSelect").value = active.style || "soft";
   if (document.activeElement !== $("wgTextInput")) $("wgTextInput").value = active.text;
-  $("wgDateInput").value = active.date || "2026-12-27";
+  $("wgDateInput").value = active.date;
   $("wgFontSelect").value = active.font || "sans";
   $("wgPeriodSelect").value = active.period || "day";
   $("wgInkPicker").value = active.ink;
@@ -1317,6 +1638,7 @@ function syncWidgetsInspector() {
 }
 
 function syncValidationAndTelemetry() {
+  track();
   const report = validateWorkDetailed(state.draft, state.mediaBlob, state.mediaMeta);
 
   const failedChecks = report.checks.filter((c) => !c.ok);
@@ -1345,11 +1667,33 @@ function syncValidationAndTelemetry() {
   for (const c of report.checks) {
     const li = document.createElement("li");
     li.className = `check-item ${c.ok ? "ok" : "err"}`;
-    li.innerHTML = `<div><strong>${c.title}</strong><div style="color:var(--ink-muted);font-size:11px;">${c.detail}</div></div><span class="tag">${c.ok ? "PASS" : "ERR"}</span>`;
+    const box = document.createElement("div"), title = document.createElement("strong");
+    title.textContent = c.title;
+    const detail = document.createElement("div");
+    detail.textContent = c.detail;
+    box.append(title, detail);
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = c.ok ? "通过" : "修复";
+    li.append(box, tag);
+    if (!c.ok) {
+      const go = document.createElement("button");
+      go.className = "btn btn-sm";
+      go.textContent = "前往修改";
+      go.onclick = () => {
+        const match = c.detail.match(/^items\[(\d+)\]/);
+        if (match) { state.selectedWidgetIdx = Number(match[1]); syncWidgetsInspector(); }
+        const field = c.detail.startsWith("name") ? "workNameInput" : match ? (c.detail.includes(".date") ? "wgDateInput" : "wgTextInput") :
+          c.detail.startsWith("wall") ? "wallSourceSelect" : c.detail.startsWith("look.skin") ? "skinNameInput" : "manifestJsonEditor";
+        switchTab(match ? "widgets" : field === "wallSourceSelect" ? "media" : field === "skinNameInput" ? "skin" : "protocol");
+        $(field).focus();
+      };
+      box.append(go);
+    }
     ul.appendChild(li);
   }
 
-  if (!state.jsonFocused) $("manifestJsonEditor").value = JSON.stringify(report.manifest, null, 2);
+  if (!state.jsonFocused && !pendingJson) $("manifestJsonEditor").value = JSON.stringify(report.manifest,null,2);
 
   if (state.draft.wall?.source === "paint") {
     $("telemetryMedia").textContent = `渐变 (${state.draft.wall.pattern})`;
@@ -1359,22 +1703,25 @@ function syncValidationAndTelemetry() {
     $("telemetryMedia").textContent = "无壁纸素材";
   }
 
+  $("telemetryContrast").textContent = "对比度 —";
   if (state.draft.look?.skin) {
     const cr = contrastRatio(state.draft.look.skin.text, state.draft.look.skin.panel);
     $("telemetryContrast").textContent = `对比度 ${cr.toFixed(1)}:1`;
   }
   const maxMb = Math.round(LIMITS.MAX_MEDIA_BYTES / (1024 * 1024));
-  $("telemetrySize").textContent = `${(report.totalBytes / (1024 * 1024)).toFixed(2)} / ${maxMb} MB`;
+  $("telemetrySize").textContent = `${(report.totalBytes / (1024 * 1024)).toFixed(2)} / ${maxMb} MiB`;
 }
 
 function syncAll() {
   syncStageVisuals();
   syncInspectorControls();
   syncValidationAndTelemetry();
+  preview.update();
 }
 
 /* ---------- Dragging with Smart Magnetic Snapping ---------- */
 function startStageDrag(startEvent, excludeKey, onMoveSnapped) {
+  dragStart = timeline[cursor];
   startEvent.preventDefault();
   const rect = $("tbStage").getBoundingClientRect();
 
@@ -1389,9 +1736,21 @@ function startStageDrag(startEvent, excludeKey, onMoveSnapped) {
     clearSnapGuides();
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", up);
+    window.removeEventListener("pointercancel", cancel);
+    window.removeEventListener("keydown", cancel);
+    dragStart = null;
+    track();
+  }
+  function cancel(e) {
+    if (e.type === "keydown" && e.key !== "Escape") return;
+    document.querySelectorAll(".tb-part.is-selected").forEach(el => el.classList.remove("is-selected"));
+    if (dragStart) restore(dragStart);
+    up();
   }
 
   window.addEventListener("pointermove", move);
+  window.addEventListener("keydown",cancel);
+  window.addEventListener("pointercancel",cancel);
   window.addEventListener("pointerup", up);
 }
 
@@ -1405,21 +1764,16 @@ function bindStagePartDragging() {
         notify("经典常显模式下顶部部件固定居中；切换至其他 Dock 模式可自由拖拽");
         return;
       }
-      if (l.preset && THEME_KITS[l.preset]) {
-        l.parts = THEME_KITS[l.preset].parts.map(([x, y, size], idx) => ({
-          id: LAYOUT_PARTS[idx],
-          x,
-          y,
-          size,
-          visible: true,
-        }));
-        l.preset = "";
-      }
-      const part = l.parts?.find((p) => p.id === id);
-      if (!part) return;
-
       el.classList.add("is-selected");
       startStageDrag(ev, `part:${id}`, (snappedStageX, snappedStageY) => {
+        if (l.preset && THEME_KITS[l.preset]) {
+          l.parts = THEME_KITS[l.preset].parts.map(([x, y, size], idx) => ({
+            id: LAYOUT_PARTS[idx], x, y, size, visible: true,
+          }));
+          l.preset = "";
+        }
+        l.parts ??= createBlankThemeDraft().look.parts;
+        const part = l.parts.find((p) => p.id === id);
         const bounds = computeExtensionBounds(l.desktop, l.side);
         part.x = Number(Math.max(0, Math.min(1, (snappedStageX - bounds.left) / bounds.width)).toFixed(3));
         part.y = Number(Math.max(0, Math.min(1, (snappedStageY - bounds.top) / bounds.span)).toFixed(3));
@@ -1432,7 +1786,11 @@ function bindStagePartDragging() {
 
 /* ---------- Tabs ---------- */
 function switchTab(tabId) {
+  if (document.querySelector('.insp-tab[data-tab="' + tabId + '"]')?.disabled) return;
+  if (document.body.classList.contains("studio-zoom")) preview.enlarge(false);
+  if (tabId !== state.activeTab) document.querySelector(".inspector-body").scrollTop = 0;
   state.activeTab = tabId;
+  preview.guide();
   if (!state.inspectorOpen) {
     state.inspectorOpen = true;
     syncViewMenuChecks();
@@ -1469,9 +1827,10 @@ function bindMenuBar() {
 
   window.addEventListener("click", closeAllMenus);
   window.addEventListener("keydown", (ev) => {
+    if (document.querySelector("dialog[open]")) return;
     if (ev.key === "Escape") {
+      document.querySelector(".menu-group.is-open .menu-trigger")?.focus();
       closeAllMenus();
-      $("tutorialModal").hidden = true;
     }
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "n") {
       ev.preventDefault();
@@ -1490,34 +1849,13 @@ function bindMenuBar() {
 
   document.querySelectorAll("[data-action]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      btn.closest(".menu-group")?.querySelector(".menu-trigger")?.focus();
       closeAllMenus();
       const act = btn.dataset.action;
       if (act === "new-blank-theme") openNewProject(false);
       else if (act === "new-gradient-theme") openNewProject(true);
       else if (act === "new-widget") {
-        openNewProject(true);
-        state.draft.kind = "widget";
-        state.draft.name = "新建桌面组件";
-        state.draft.items = [
-          {
-            type: "note",
-            text: "{{hour < 12 ? '早安' : '你好'}} · {{time}}",
-            dynamic: true,
-            date: "2026-12-31",
-            ink: "#f8fafc",
-            paper: "#0f172a",
-            alpha: 72,
-            scale: 110,
-            x: 50,
-            y: 50,
-            style: "soft",
-            font: "sans",
-            align: "center",
-          },
-        ];
-        state.selectedWidgetIdx = 0;
-        switchTab("widgets");
-        syncAll();
+        openNewProject(true,true);
       } else if (act === "open-project") $("projectOpenInput").click();
       else if (act === "import-file") $("fileImportInput").click();
       else if (act === "save-project") saveProjectFile();
@@ -1541,10 +1879,10 @@ function bindMenuBar() {
         syncViewMenuChecks();
       } else if (act === "toggle-ui-theme") {
         state.uiTheme = state.uiTheme === "dark" ? "light" : "dark";
-        localStorage.setItem(THEME_STORAGE_KEY, state.uiTheme);
+        try { localStorage.setItem(THEME_STORAGE_KEY, state.uiTheme); } catch { notify("仅本次显示生效"); }
         applyUiTheme();
       } else if (act === "load-demo") loadDemoPreset(btn.dataset.demo);
-      else if (act === "open-tutorial") $("tutorialModal").hidden = false;
+      else if (act === "open-tutorial") $("tutorialModal").showModal();
       else if (act === "copy-agent-prompt") {
         navigator.clipboard?.writeText(buildUniversalAgentPrompt(state.hasProject ? state.draft.name : "自定义主题"));
         notify("已复制 AI 全流程制作提示词");
@@ -1552,7 +1890,7 @@ function bindMenuBar() {
         if (state.view === "editor" && state.hasProject) {
           switchTab("protocol");
         } else {
-          $("tutorialModal").hidden = false;
+          $("tutorialModal").showModal();
         }
       }
     });
@@ -1560,96 +1898,6 @@ function bindMenuBar() {
 }
 
 /* ---------- Project Open / Demo Load / File Import ---------- */
-async function openNewProject(useGradient = false) {
-  state.draft = createBlankThemeDraft(useGradient);
-  state.hasProject = true;
-  state.selectedWidgetIdx = -1;
-  fx.setConfig({ preset: "none" });
-  await setMediaBlob(null);
-  setViewMode("editor");
-  switchTab(useGradient ? "skin" : "media");
-  notify(useGradient ? "已创建渐变壁纸主题" : "已创建空白主题，拖入图片或视频即可开始");
-}
-
-async function loadDemoPreset(key) {
-  const preset = DEMO_PRESETS[key];
-  if (!preset) return;
-  state.draft = structuredClone(preset.draft);
-  state.hasProject = true;
-  state.selectedWidgetIdx = state.draft.items.length ? 0 : -1;
-  $("aiSubjectInput").value = preset.aiSubject;
-  $("aiStyleSelect").value = preset.aiStyle;
-  $("aiMoodSelect").value = preset.aiMood;
-  fx.setConfig({ preset: preset.fxPreset });
-
-  setViewMode("editor");
-  if (preset.assetUrl) {
-    try {
-      const resp = await fetch(preset.assetUrl);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const raw = await resp.blob();
-      await setMediaBlob(raw.slice(0, raw.size, preset.assetMime));
-    } catch (err) {
-      notify(`载入示范壁纸失败：${err.message}`);
-      syncAll();
-    }
-  } else {
-    await setMediaBlob(null);
-  }
-  saveRecentEntry(state.draft.name, state.draft.kind);
-  notify(`已打开示范工程「${state.draft.name}」`);
-}
-
-async function handleIncomingFile(file) {
-  if (!file) return;
-  try {
-    if (/\.tabrariumproj$/i.test(file.name)) {
-      await openProjectFile(file);
-      return;
-    }
-    if (/\.tabrarium$/i.test(file.name)) {
-      const unpacked = await unpackTabrarium(file);
-      const d = unpacked.data;
-      state.draft = {
-        kind: d.kind,
-        name: d.name,
-        ...(d.wall ? { wall: d.wall } : {}),
-        items: Array.isArray(d.items) ? d.items : [],
-        ...(d.look ? { look: d.look } : {}),
-      };
-      if (state.draft.kind === "theme" && !state.draft.look.skin) {
-        state.draft.look.surface = "custom";
-        state.draft.look.skin = createBlankThemeDraft().look.skin;
-      }
-      state.hasProject = true;
-      if (unpacked.mediaMeta?.isVideo) fx.setConfig({ preset: "none" });
-      await setMediaBlob(unpacked.blob);
-      setViewMode("editor");
-      saveRecentEntry(state.draft.name, state.draft.kind);
-      notify(`成功拆包 ${unpacked.signature}「${d.name}」`);
-      return;
-    }
-
-    // Raw image / video file
-    if (state.view !== "editor" || !state.hasProject) {
-      state.draft = createBlankThemeDraft(false);
-    }
-    if (state.draft.kind === "widget") {
-      state.draft.kind = "theme";
-      state.draft.look = createBlankThemeDraft().look;
-    }
-    state.hasProject = true;
-    state.draft.wall = state.draft.wall || { source: "file", fit: "cover", bright: 100, blur: 0, speed: "1" };
-    state.draft.wall.source = "file";
-    await setMediaBlob(file);
-    if (file.type.startsWith("video/")) fx.setConfig({ preset: "none" });
-    setViewMode("editor");
-    runSmartPaletteExtraction(false);
-    notify(`已载入素材「${file.name}」并自动匹配 6 色皮肤`);
-  } catch (err) {
-    notify(`导入失败：${err.message}`);
-  }
-}
 
 function runSmartPaletteExtraction(showToast = true) {
   const src = getActiveDrawableSource();
@@ -1657,7 +1905,7 @@ function runSmartPaletteExtraction(showToast = true) {
     if (showToast) notify("请先导入壁纸或切换为渐变背景");
     return;
   }
-  if (!state.draft.look) return;
+  if (!state.draft.look?.skin) return notify("取色仅用于独立风格");
   const result = extractPaletteFromSource(src, state.draft.look.side);
   Object.assign(state.draft.look.skin, result.skin);
   state.draft.look.accent = result.outerAccent;
@@ -1677,6 +1925,8 @@ async function bakeDynamicVideoIntoTheme() {
   const [wStr, hStr] = $("fxResSelect").value.split("x");
   fx.setConfig({ loopSeconds: Number($("fxDurationSelect").value) });
 
+  if (!confirm("生成的视频将替换当前壁纸，可撤销。建议先下载工程保留原片。继续？")) return;
+  const base = timeline[cursor];
   state.isRecording = true;
   $("fxRecordProgressWrap").hidden = false;
   $("fxRecordProgressWrap").style.display = "flex";
@@ -1695,14 +1945,17 @@ async function bakeDynamicVideoIntoTheme() {
         $("fxRecordPercent").textContent = `${pct}% (${frame}/${total})`;
       },
     });
-    state.draft.wall.source = "file";
+    const meta = await probeMediaDimensions(videoBlob);
+    if (base !== timeline[cursor]) throw Error("合成期间发生编辑，已保留当前修改");
+    state.draft.wall = fileWall(state.draft.wall);
     state.draft.wall.bright = 100;
     state.draft.wall.blur = 0;
     fx.setConfig({ preset: "none" });
-    await setMediaBlob(videoBlob);
-    notify(`烘培完成 (${videoBlob.type} · ${(videoBlob.size / 1e6).toFixed(2)} MB)`);
+    setMedia(videoBlob, meta);
+    syncAll();
+    notify(`合成完成 (${videoBlob.type} · ${(videoBlob.size / 1e6).toFixed(2)} MB)`);
   } catch (err) {
-    notify(`烘培失败：${err.message}`);
+    notify(`合成失败：${err.message}`);
   } finally {
     state.isRecording = false;
     $("btnBakeDynamicVideo").disabled = false;
@@ -1716,30 +1969,34 @@ async function bakeDynamicVideoIntoTheme() {
 
 async function exportTabrariumFile() {
   try {
-    const blob = await packTabrarium(state.draft, state.mediaBlob, state.mediaMeta);
-    const safeName = (state.draft.name || "我的主题").replace(/[\\/:*?"<>|]/g, "-");
+    const check = validateWorkDetailed({...state.draft,name:"检查"},state.mediaBlob,state.mediaMeta);
+    if (!check.ok) throw Error(check.checks.find(c=>!c.ok).detail);
+    const output=await nameOutput("export");
+    if (!output) return;
+    const {draft,blob:media,meta} = capture();
+    const blob = await packTabrarium(draft,media,meta);
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${safeName}.tabrarium`;
+    a.download = output.filename;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 25000);
     saveRecentEntry(state.draft.name, state.draft.kind);
-    notify(`已导出「${safeName}.tabrarium」(${(blob.size / 1e6).toFixed(2)} MB)`);
+    notify(`已请求下载「${output.filename}」(${(blob.size / 1e6).toFixed(2)} MB)`);
   } catch (err) {
     switchTab("protocol");
-    notify(err.message);
+    reportFailure(err.message);
   }
 }
 
-function extractEmbeddedMedia() {
+async function extractEmbeddedMedia() {
   if (!state.mediaBlob) return notify("当前工程没有内嵌壁纸素材");
-  const ext = state.mediaBlob.type.split("/")[1]?.replace("jpeg", "jpg") || "bin";
-  const safeName = (state.draft.name || "wallpaper").replace(/[\\/:*?"<>|]/g, "-");
+  const output=await nameOutput("media");
+  if (!output) return;
   const url = URL.createObjectURL(state.mediaBlob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${safeName}.${ext}`;
+  a.download = output.filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 15000);
 }
@@ -1758,8 +2015,10 @@ function startLiveFxLoop() {
   const canvas = $("tbFxCanvas");
   const ctx = canvas.getContext("2d");
 
+  let drewFrame = false;
   function frame(nowMs) {
-    if (state.view === "editor" && fx.isActive() && state.draft.kind !== "widget") {
+    if (!previewPaused && !document.hidden && state.view === "editor" && fx.isActive() && state.draft.kind !== "widget") {
+      drewFrame = true;
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const tw = Math.max(1, Math.floor(rect.width * dpr));
@@ -1777,7 +2036,8 @@ function startLiveFxLoop() {
         camAmp > 0
           ? `scale(${(1 + camAmp * 0.015).toFixed(4)}) translate(${(Math.sin(tau) * camAmp * 0.45).toFixed(2)}%, ${(Math.cos(tau) * camAmp * 0.35).toFixed(2)}%)`
           : "none";
-    } else if (canvas.width > 0) {
+    } else if (drewFrame) {
+      drewFrame = false;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       $("tbMediaLayer").style.transform = "none";
     }
@@ -1796,10 +2056,10 @@ function bindEvents() {
   });
   $("btnPortalThemeToggle").addEventListener("click", () => {
     state.uiTheme = state.uiTheme === "dark" ? "light" : "dark";
-    localStorage.setItem(THEME_STORAGE_KEY, state.uiTheme);
+    try { localStorage.setItem(THEME_STORAGE_KEY, state.uiTheme); } catch { notify("仅本次显示生效"); }
     applyUiTheme();
   });
-  $("btnPortalTutorial").addEventListener("click", () => ($("tutorialModal").hidden = false));
+  $("btnPortalTutorial").addEventListener("click", () => ($("tutorialModal").showModal()));
 
   $("welcomeNewBlank").addEventListener("click", () => openNewProject(false));
   $("welcomeOpenFile").addEventListener("click", () => $("fileImportInput").click());
@@ -1808,9 +2068,9 @@ function bindEvents() {
     b.addEventListener("click", () => loadDemoPreset(b.dataset.welcomeDemo));
   });
 
-  $("closeTutorialBtn").addEventListener("click", () => ($("tutorialModal").hidden = true));
+  $("closeTutorialBtn").addEventListener("click", () => ($("tutorialModal").close()));
   $("tutorialModal").addEventListener("click", (e) => {
-    if (e.target === $("tutorialModal")) $("tutorialModal").hidden = true;
+    if (e.target === $("tutorialModal")) $("tutorialModal").close();
   });
 
   // File Inputs & Global Drag-Drop
@@ -1823,13 +2083,14 @@ function bindEvents() {
     e.target.value = "";
   });
   $("projectOpenInput").addEventListener("change", (e) => {
-    if (e.target.files?.[0]) openProjectFile(e.target.files[0]);
+    if (e.target.files?.[0]) handleIncomingFile(e.target.files[0]);
     e.target.value = "";
   });
 
   $("btnBlankUploadMedia").addEventListener("click", () => $("mediaOnlyInput").click());
   $("btnBlankUseGradient").addEventListener("click", () => {
     state.draft.wall = createBlankThemeDraft(true).wall;
+    setMedia(null,null);
     syncAll();
   });
 
@@ -1864,30 +2125,7 @@ function bindEvents() {
     ["kindBtnWidget", "widget"],
   ]) {
     $(id).addEventListener("click", () => {
-      state.draft.kind = kind;
-      if (kind === "widget" && !state.draft.items?.length) {
-        state.draft.items = [
-          {
-            type: "note",
-            text: "{{hour < 12 ? '早安' : '你好'}} · {{time}}",
-            dynamic: true,
-            date: "2026-12-31",
-            ink: "#f8fafc",
-            paper: "#0f172a",
-            alpha: 72,
-            scale: 110,
-            x: 50,
-            y: 50,
-            style: "soft",
-            font: "sans",
-            align: "center",
-          },
-        ];
-        state.selectedWidgetIdx = 0;
-        switchTab("widgets");
-      }
-      if (kind === "theme" && !state.draft.look) state.draft.look = createBlankThemeDraft().look;
-      syncAll();
+      changeKind(kind);
     });
   }
 
@@ -1911,6 +2149,7 @@ function bindEvents() {
   // Layout Controls & 4 Authentic Desktop / Dock Modes
   const applyDesktopMode = (mode, nextSide) => {
     state.draft.look.desktop = mode;
+    if (mode === "classic") delete state.draft.look.parts;
     if (nextSide) state.draft.look.side = nextSide;
     if (state.draft.look.preset && THEME_KITS[state.draft.look.preset]?.mode !== mode) {
       state.draft.look.preset = "";
@@ -1931,26 +2170,6 @@ function bindEvents() {
     });
   });
 
-  $("tbHeaderLayout").addEventListener("click", () => {
-    const l = state.draft.look;
-    if (l.desktop === "bottom") {
-      applyDesktopMode("side", "left");
-      notify("桌面模式：侧边 Dock（左侧）");
-    } else if (l.desktop === "side" && l.side !== "right") {
-      applyDesktopMode("side", "right");
-      notify("桌面模式：侧边 Dock（右侧）");
-    } else if (l.desktop === "side") {
-      applyDesktopMode("minimal");
-      notify("桌面模式：极简侧栏");
-    } else if (l.desktop === "minimal") {
-      applyDesktopMode("classic");
-      notify("桌面模式：经典常显");
-    } else {
-      applyDesktopMode("bottom");
-      notify("桌面模式：底部 Dock");
-    }
-  });
-
   $("lookDesktopSelect").addEventListener("change", (e) => applyDesktopMode(e.target.value));
 
   $("lookSideSelect").addEventListener("change", (e) => {
@@ -1966,6 +2185,7 @@ function bindEvents() {
     const val = e.target.value;
     state.draft.look.preset = val;
     if (val && THEME_KITS[val]) {
+      delete state.draft.look.parts;
       state.draft.look.desktop = THEME_KITS[val].mode;
       if (THEME_KITS[val].side) state.draft.look.side = THEME_KITS[val].side;
     }
@@ -2043,7 +2263,8 @@ function bindEvents() {
   // Media & FX
   $("btnUploadMediaPane").addEventListener("click", () => $("mediaOnlyInput").click());
   $("wallSourceSelect").addEventListener("change", (e) => {
-    state.draft.wall.source = e.target.value;
+    if (e.target.value !== "file") setMedia(null,null);
+    state.draft.wall = {...fileWall(state.draft.wall),source:e.target.value};
     if (e.target.value === "paint") {
       state.draft.wall.a = state.draft.wall.a || "#1e3a5f";
       state.draft.wall.b = state.draft.wall.b || "#e8b48a";
@@ -2073,7 +2294,7 @@ function bindEvents() {
 
   $("fxPresetSelect").addEventListener("change", (e) => {
     fx.setConfig({ preset: e.target.value });
-    syncInspectorControls();
+    syncAll();
   });
   for (const [id, prop] of [
     ["fxCountRange", "count"],
@@ -2084,6 +2305,8 @@ function bindEvents() {
     $(id).addEventListener("input", (e) => {
       fx.setConfig({ [prop]: Number(e.target.value) });
       syncInspectorControls();
+      syncPlayback();
+      track();
     });
   }
   $("fxProtectSafeZone").addEventListener("change", (e) => fx.setConfig({ protectSafeZone: e.target.checked }));
@@ -2097,8 +2320,9 @@ function bindEvents() {
     ["skinToneInput", "tone"],
   ]) {
     $(id).addEventListener("input", (e) => {
-      state.draft.look.skin[prop] = e.target.value.replace(/[<>]/g, "");
+      state.draft.look.skin[prop] = e.target.value;
       syncValidationAndTelemetry();
+      preview.update();
     });
   }
   for (const [id, objKey, prop] of [
@@ -2131,8 +2355,8 @@ function bindEvents() {
       paper: skin?.panel || "#0f172a",
       alpha: 68,
       scale: 100,
-      x: 24,
-      y: 52 + state.draft.items.length * 8,
+      x: state.draft.items.length < 3 ? 17 : 83,
+      y: 32 + (state.draft.items.length % 3) * 20,
       style: "soft",
       font: "sans",
       align: "center",
@@ -2156,7 +2380,6 @@ function bindEvents() {
     const w = activeWidget();
     if (w) {
       w.text = e.target.value;
-      w.dynamic = true;
       syncStageVisuals();
       syncValidationAndTelemetry();
     }
@@ -2165,7 +2388,10 @@ function bindEvents() {
     chip.addEventListener("click", () => {
       const w = activeWidget();
       if (!w) return;
-      w.text = `${w.text} ${chip.dataset.insert}`.trim().slice(0, 180);
+      const next = (w.text + " " + chip.dataset.insert).trim();
+      if (next.length > 180) return notify("文字超过 180 码元，请先缩短");
+      w.dynamic = true;
+      w.text = next;
       $("wgTextInput").value = w.text;
       syncAll();
     });
@@ -2203,19 +2429,21 @@ function bindEvents() {
   });
   $("btnApplyManifestJson").addEventListener("click", () => {
     try {
+      if (pendingJson && jsonBase !== timeline[cursor] && !confirm("画布在编辑 JSON 后发生变化。用这份 JSON 覆盖当前设计？可撤销。")) return;
       const parsed = JSON.parse(jsonEd.value);
-      state.draft = {
-        kind: parsed.kind || state.draft.kind,
-        name: parsed.name || state.draft.name,
-        ...(parsed.wall ? { wall: parsed.wall } : {}),
-        items: Array.isArray(parsed.items) ? parsed.items : [],
-        ...(parsed.look ? { look: parsed.look } : {}),
-      };
-      state.jsonFocused = false;
+      checkManifest(parsed);
+      const usesMedia = parsed.wall?.source === "file";
+      if (usesMedia && (parsed.bytes !== state.mediaBlob?.size || parsed.mime !== state.mediaBlob?.type))
+        throw Error("mime / bytes 必须匹配当前原片，请在壁纸中选择文件");
+      if (new TextEncoder().encode(JSON.stringify(parsed)).length > LIMITS.MAX_HEADER) throw Error("清单超过 32768 字节");
+      state.draft = readDesign(parsed);
+      if (!usesMedia) setMedia(null,null);
+      state.selectedWidgetIdx = state.draft.items?.length ? 0 : -1;
+      pendingJson = state.jsonFocused = false;
       syncAll();
       notify("已应用 JSON");
     } catch (err) {
-      notify(`JSON 错误：${err.message}`);
+      reportFailure("JSON 未应用。" + err.message);
     }
   });
   $("btnSaveProjectBottom").addEventListener("click", saveProjectFile);
@@ -2311,6 +2539,11 @@ function boot() {
   bindMenuBar();
   bindStagePartDragging();
   bindEvents();
+  bindEditing();
+  preview=attachPreview({state,syncAll,switchTab,notify});
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{ if (state.draft.look?.tone==="system") syncAll(); });
+  new ResizeObserver(fitCards).observe($("tbStage"));
+  document.addEventListener("visibilitychange",syncPlayback);
   startLiveFxLoop();
   setViewMode("welcome");
   setInterval(() => {
