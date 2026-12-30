@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tabrarium Theme Studio</title>
-  <meta name="description" content="Tabrarium 可视化主题工坊编辑器：支持新建与保存工程文件、既有 .tabrarium 拆包、磁吸对齐布局、壁纸智能取色、浏览器端无缝动态壁纸合成与 TABR03 校验打包。" />
+  <meta name="description" content="Tabrarium 可视化主题工坊编辑器：支持新建与下载工程、既有 .tabrarium 拆包、磁吸对齐布局、壁纸智能取色、浏览器端无缝动态壁纸合成与作品校验打包。" />
   <meta name="theme-color" content="#2563eb" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='28' fill='%23ffffff'%3ETB%3C/text%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="./assets/icon-192.png" />
@@ -42,7 +42,8 @@
     html[data-device="mobile"] .dropzone-banner,
     html[data-device="mobile"] .modal-backdrop { display: none !important; }
   </style>
-  <link rel="stylesheet" href="./styles.css?v=pwa8" />
+  <link rel="stylesheet" href="./styles.css?v=studio10" />
+  <link rel="stylesheet" href="./preview.css?v=studio10" />
 </head>
 <body data-view="welcome" data-has-project="false">
   <!-- Mobile Access Gate: Block mobile entry & prompt user to open on Desktop -->
@@ -114,7 +115,7 @@
             <div id="menuProjectActions" hidden>
               <div class="menu-sep"></div>
               <button type="button" class="menu-item" id="menuSaveProject" data-action="save-project">
-                <span class="menu-item-label">保存工程文件</span>
+                <span class="menu-item-label">下载工程</span>
                 <span class="menu-shortcut">Ctrl+S</span>
               </button>
               <button type="button" class="menu-item" id="menuExportPackage" data-action="export-package">
@@ -193,7 +194,7 @@
             </button>
             <div class="menu-sep"></div>
             <button type="button" class="menu-item" data-action="open-protocol-tab">
-              <span class="menu-item-label">TABR03 格式规范说明</span>
+              <span class="menu-item-label">作品格式与校验</span>
             </button>
           </div>
         </div>
@@ -212,11 +213,11 @@
 
     <!-- EDITOR-ONLY Right: Validation Status, Save Project & Export Package -->
     <div id="topbarRight" class="menubar-right" hidden>
-      <button type="button" id="validationStatusPill" class="status-pill" title="点击查看 TABR03 校验清单">
+      <button type="button" id="validationStatusPill" class="status-pill" title="点击查看 作品校验清单">
         <span class="status-dot"></span>
         <span id="validationStatusText">校验通过</span>
       </button>
-      <button type="button" id="btnTopSaveProject" class="btn btn-sm" title="保存本地工程文件 (.tabrariumproj)">保存工程</button>
+      <button type="button" id="btnTopSaveProject" class="btn btn-sm" title="保存本地工程文件 (.tabrariumproj)">下载工程</button>
       <button type="button" id="btnExportPackage" class="btn btn-primary btn-sm" title="打包导出可直接导入扩展的 .tabrarium 文件">导出</button>
     </div>
 
@@ -251,7 +252,7 @@
         <button type="button" id="welcomeOpenFile" class="welcome-action-card">
           <div class="welcome-action-icon">↗</div>
           <strong>打开 / 导入文件</strong>
-          <span>支持 .tabrarium 成品包无损拆包、.tabrariumproj 工程或图片视频。</span>
+          <span>支持 .tabrarium 作品包、.tabrariumproj 工程或图片视频。</span>
         </button>
 
         <button type="button" id="welcomeOpenGradient" class="welcome-action-card">
@@ -294,6 +295,8 @@
           </div>
         </div>
       </div>
+      <h2 class="welcome-section-title">此浏览器的草稿</h2>
+      <div id="localDrafts" class="welcome-list"></div>
     </div>
   </section>
 
@@ -301,6 +304,27 @@
   <div id="editorWorkbench" class="workbench" hidden>
     <!-- Center Canvas Column -->
     <main class="stage-column">
+      <div class="edit-tools">
+        <button id="undoEdit" class="btn btn-sm" title="Ctrl + Z">撤销</button>
+        <button id="redoEdit" class="btn btn-sm" title="Ctrl + Shift + Z">重做</button>
+        <span id="modeNote"></span>
+        <span id="draftStatus" role="status"></span>
+        <button id="saveDraft" class="btn btn-sm">保存草稿</button>
+        <button id="duplicateDraft" class="btn btn-sm">另存副本</button>
+      </div>
+      <div class="preview-bar" id="previewBar" hidden>
+        <div id="previewModes" role="group" aria-label="预览场景">
+          <button data-scene="desktop" aria-pressed="true">桌面</button>
+          <button data-scene="layout">布局侧栏</button>
+          <button data-scene="settings">设置</button>
+          <button data-scene="wall">壁纸库</button>
+          <button data-scene="search">搜索菜单</button>
+          <button data-scene="apps">全部应用</button>
+          <button data-scene="menu">快捷菜单</button>
+        </div>
+        <button id="largePreview" class="btn btn-sm" aria-pressed="false" title="放大画布，按 Esc 退出">放大预览</button>
+        <button id="reviewColors" class="quality-link" title="查看侧栏与搜索框的颜色搭配"></button>
+      </div>
       <div class="stage-viewport-wrap">
         <div id="tbStage" class="tb-stage" aria-label="16:9 实时桌面画布">
           <!-- Wallpaper Layer -->
@@ -336,13 +360,13 @@
           <div id="tbHudLayer" class="tb-hud-layer" data-search="halo" data-button="ring" data-dock="float" data-material="frost" data-desktop="bottom" data-side="left">
             <!-- Top Header Bar: Left Layout Button + Right 5 Tool Buttons -->
             <div id="tbHeaderBar" class="tb-header-bar">
-              <button type="button" id="tbHeaderLayout" class="tb-tool-btn tb-header-layout-btn" title="点击切换桌面 Dock 模式"></button>
+              <button type="button" id="tbHeaderLayout" class="tb-tool-btn tb-header-layout-btn" aria-label="预览布局侧栏" title="预览布局侧栏"></button>
               <div id="tbCornerTools" class="tb-tools">
-                <div id="tbToolZen" class="tb-tool-btn" title="欣赏壁纸"></div>
-                <div id="tbToolWorkshop" class="tb-tool-btn" title="创意工坊"></div>
-                <div id="tbToolPet" class="tb-tool-btn" title="橘猫工具栏"></div>
-                <div id="tbToolWall" class="tb-tool-btn" title="壁纸"></div>
-                <div id="tbToolSettings" class="tb-tool-btn" title="设置"></div>
+                <button type="button" id="tbToolZen" class="tb-tool-btn" aria-label="欣赏壁纸" title="欣赏壁纸"></button>
+                <button type="button" id="tbToolWorkshop" class="tb-tool-btn" aria-label="创意工坊" title="创意工坊"></button>
+                <button type="button" id="tbToolPet" class="tb-tool-btn" aria-label="橘猫工具栏" title="橘猫工具栏"></button>
+                <button type="button" id="tbToolWall" class="tb-tool-btn" aria-label="壁纸" title="壁纸"></button>
+                <button type="button" id="tbToolSettings" class="tb-tool-btn" aria-label="设置" title="设置"></button>
               </div>
             </div>
 
@@ -375,7 +399,7 @@
             </div>
 
             <!-- Mode 3: Minimal 极简侧栏 Left Edge 9-Dot Shelf Trigger -->
-            <div id="tbShelf" class="tb-tool-btn tb-shelf" hidden title="极简侧栏 · 全部应用"></div>
+            <button type="button" id="tbShelf" class="tb-tool-btn tb-shelf" hidden aria-label="极简侧栏 · 全部应用" title="极简侧栏 · 全部应用"></button>
 
             <!-- Mode 1 & 2: Bottom Dock / Side Dock (Left & Right) + Hide Guide Indicator -->
             <div id="tbDockZone" class="tb-dock-zone">
@@ -387,14 +411,23 @@
             <div id="tbWidgetsContainer"></div>
           </div>
 
+          <div id="sceneLayer" hidden>
+            <div class="preview-scrim"></div>
+            <section id="scenePanel" aria-label="扩展界面预览" tabindex="-1">
+              <header><h2 id="sceneTitle"></h2><button id="closeScene" aria-label="关闭预览">×</button></header>
+              <div id="sceneBody"></div>
+            </section>
+          </div>
           <!-- Smart Magnetic Snap Alignment Guide Lines -->
           <div id="tbSnapGuides" class="tb-snap-guides" aria-hidden="true"></div>
         </div>
       </div>
 
       <!-- Slim Stage Status Bar -->
+      <div id="previewGuide" class="preview-guide"></div>
       <footer class="stage-statusbar">
         <div class="statusbar-group">
+          <button type="button" id="previewMotion" class="bar-toggle" hidden>暂停预览</button>
           <button type="button" id="btnToggleSnap" class="bar-toggle" aria-pressed="true" title="拖拽部件时自动吸附中线、留白锚点与相邻部件">磁吸对齐</button>
           <button type="button" id="btnToggleSafezone" class="bar-toggle" aria-pressed="false">留白参考线</button>
           <button type="button" id="btnTogglePureWall" class="bar-toggle" aria-pressed="false">纯净壁纸</button>
@@ -406,7 +439,7 @@
           <span class="telemetry-divider"></span>
           <span id="telemetryContrast" class="telemetry-item">对比度 —</span>
           <span class="telemetry-divider"></span>
-          <span id="telemetrySize" class="telemetry-item">0.00 / 512 MB</span>
+          <span id="telemetrySize" class="telemetry-item">0.00 / 512 MiB</span>
         </div>
       </footer>
     </main>
@@ -426,10 +459,11 @@
         <section id="paneLayout" class="insp-pane is-active" role="tabpanel" aria-labelledby="tabBtnLayout">
           <div class="panel-section">
             <div class="section-head">
-              <h2 class="section-title">四种桌面 Dock 模式</h2>
+              <h2 class="section-title">桌面布局</h2>
               <span id="currentModeBadge" class="field-val">底部 Dock</span>
             </div>
 
+            <p class="studio-hint">点击卡片切换布局。再次点击「侧边 Dock」可换边。拖动时钟、日期或搜索框会转为自定义布局。</p>
             <!-- 2x2 Visual Mode Sketch Cards matching real Tabrarium extension -->
             <div id="desktopModeCards" class="mode-cards-grid" role="radiogroup" aria-label="桌面 Dock 模式">
               <button type="button" class="mode-sketch-card" data-mode="bottom" aria-checked="true">
@@ -489,6 +523,7 @@
             </div>
           </div>
 
+          <p class="studio-hint" id="partGuide"></p>
           <div id="partsEditorSection" class="panel-section">
             <div class="section-head">
               <h2 class="section-title">核心部件坐标</h2>
@@ -499,19 +534,21 @@
 
           <div class="panel-section">
             <div class="section-head"><h2 class="section-title">显示开关</h2></div>
+            <p class="studio-hint">底部和侧边布局支持自动隐藏。把鼠标移到 Dock 所在边缘查看隐藏后的效果，悬停图标查看名称。</p>
             <div class="switch-grid">
               <label class="switch-item"><span>显示时钟</span><input type="checkbox" id="flagShowClock" checked /></label>
               <label class="switch-item"><span>显示日期</span><input type="checkbox" id="flagShowDate" checked /></label>
               <label class="switch-item"><span>显示搜索</span><input type="checkbox" id="flagShowQuery" checked /></label>
               <label class="switch-item"><span>隐藏 Dock</span><input type="checkbox" id="flagHideDock" /></label>
-              <label class="switch-item"><span>毛玻璃效果</span><input type="checkbox" id="flagShowGlass" checked /></label>
+              <label class="switch-item"><span>Dock 背景</span><input type="checkbox" id="flagShowGlass" checked /></label>
               <label class="switch-item"><span>图标名称</span><input type="checkbox" id="flagShowNames" checked /></label>
-              <label class="switch-item"><span>指引提示</span><input type="checkbox" id="flagShowGuide" checked /></label>
+              <label class="switch-item"><span>隐藏时显示引导条</span><input type="checkbox" id="flagShowGuide" checked /></label>
             </div>
           </div>
 
           <div class="panel-section">
             <div class="section-head"><h2 class="section-title">AI 留白壁纸提示词</h2></div>
+            <p class="studio-hint">这里生成可复制的文字，画布不会自动生成壁纸。导入图片后再看实际构图。</p>
             <div class="field-row">
               <label class="field-label" for="aiSubjectInput">角色 / 场景描述</label>
               <input id="aiSubjectInput" class="input-control" type="text" placeholder="例如：赛马娘 米浴 · 蓝蔷薇破晓赛场" />
@@ -630,7 +667,8 @@
           </div>
 
           <div class="panel-section">
-            <div class="section-head"><h2 class="section-title">无缝动态特效合成器</h2></div>
+            <div class="section-head"><h2 class="section-title">动态特效</h2></div>
+            <p class="studio-hint">特效先在画布预览。只有合成并替换壁纸后，分享包才会包含特效。先下载工程可保留原片。</p>
             <p class="section-hint">在浏览器内为静态壁纸叠加整数倍频无缝循环的粒子与微光，可直接烘培成动态视频壁纸。</p>
 
             <div class="field-row">
@@ -695,28 +733,40 @@
               <div class="record-progress-bar"><div id="fxRecordBarFill"></div></div>
             </div>
 
-            <button type="button" id="btnBakeDynamicVideo" class="btn btn-primary" style="width:100%;">烘培动态视频壁纸并装入</button>
+            <button type="button" id="btnBakeDynamicVideo" class="btn btn-primary" style="width:100%;">合成视频并替换壁纸</button>
           </div>
         </section>
 
         <!-- TAB 3: SKIN -->
         <section id="paneSkin" class="insp-pane" role="tabpanel" aria-labelledby="tabBtnSkin">
-          <div class="panel-section">
-            <div class="section-head">
-              <h2 class="section-title">智能取色与枚举锁</h2>
-              <button type="button" id="btnAutoPaletteInspector" class="btn btn-sm">从壁纸提取</button>
-            </div>
-            <div class="callout-box is-info">
-              外层 <code>look.accent</code> 受扩展限制仅允许 5 个预设值；你的自定义主色会安全写入内层 <code>look.skin.accent</code>。
-            </div>
-            <div class="field-row">
-              <span class="field-label"><span>外层 look.accent 预设</span><span id="outerAccentHexVal" class="field-val">#fadd9c</span></span>
-              <div id="outerAccentSwatches" class="accent-enum-row" role="radiogroup"></div>
-            </div>
+          <div id="colorReview" class="panel-section custom-only">
+            <div class="section-head"><h2 class="section-title">可读性检查</h2><button class="btn btn-sm" id="viewSidebar">看布局侧栏</button></div>
+            <div id="contrastRows"></div>
+            <p class="studio-hint" id="contrastNote"></p>
+            <button type="button" class="btn btn-sm" id="repairColors">改善低对比配色</button>
           </div>
-
           <div class="panel-section">
-            <div class="section-head"><h2 class="section-title">6 色印象皮肤</h2></div>
+            <label class="field-label" for="surface">风格来源</label>
+            <select class="select-control" id="surface"><option value="custom">独立设计 · TABR03</option></select>
+            <div class="builtin-palette field-grid-2">
+              <label>配色<select id="palette" class="select-control"></select></label>
+              <label>明暗<select id="tone" class="select-control"></select></label>
+            </div>
+            <p class="builtin-note">内置风格输出 TABR02。画布近似显示配色与布局，艺术资源以扩展为准。在「导出」中可编辑 decor。</p>
+          </div>
+          <details class="compat-palette">
+            <summary>基础配色与兼容设置</summary>
+            <p class="studio-hint" id="paletteGuide"></p>
+            <div id="fallbackFields"></div>
+            <div class="field-row">
+              <span class="field-label"><span>基础强调色</span><span id="outerAccentHexVal" class="field-val">#fadd9c</span></span>
+              <div id="outerAccentSwatches" class="accent-enum-row" role="radiogroup" aria-label="基础强调色"></div>
+            </div>
+          </details>
+          <div class="panel-section custom-only">
+            <div class="section-head"><h2 class="section-title">独立风格颜色</h2><button type="button" id="btnAutoPaletteInspector" class="btn btn-sm">从壁纸提取</button></div>
+            <div id="skinColorsGrid" class="field-grid-2"></div>
+            <p class="studio-hint">下方名称只在设置中展示。作品名称请在顶部或保存时填写。</p>
             <div class="field-grid-3">
               <div class="field-row">
                 <label class="field-label" for="skinNameInput">风格名</label>
@@ -731,19 +781,20 @@
                 <input id="skinToneInput" class="input-control" type="text" maxlength="24" />
               </div>
             </div>
-            <div id="skinColorsGrid" class="field-grid-2"></div>
           </div>
 
           <div class="panel-section">
-            <div class="section-head"><h2 class="section-title">形态与材质参数</h2></div>
+            <div class="section-head"><h2 class="section-title">形态与材质</h2></div>
+            <p class="studio-hint custom-only">字体只用于时间和日期。侧栏使用系统字体。选择动效后，将鼠标移到工具、搜索框或 Dock 上查看。</p>
             <div id="skinChoicesGrid" class="field-grid-2"></div>
+            <p class="studio-hint">侧栏背景由面板底色和侧栏不透明度共同决定。工具与 Dock 可另调。</p>
             <div class="field-grid-2">
               <div class="field-row">
                 <label class="field-label" for="lookGlassRange"><span>毛玻璃模糊</span><span id="lookGlassVal" class="field-val">24 px</span></label>
                 <input type="range" id="lookGlassRange" min="0" max="40" value="24" />
               </div>
               <div class="field-row">
-                <label class="field-label" for="lookOpacityRange"><span>面板浓度</span><span id="lookOpacityVal" class="field-val">74%</span></label>
+                <label class="field-label" for="lookOpacityRange"><span>工具与 Dock 不透明度</span><span id="lookOpacityVal" class="field-val">74%</span></label>
                 <input type="range" id="lookOpacityRange" min="15" max="90" value="74" />
               </div>
               <div class="field-row">
@@ -759,7 +810,7 @@
                 <input type="range" id="skinTrackingRange" min="-2" max="10" value="3" />
               </div>
               <div class="field-row">
-                <label class="field-label" for="skinDensityRange"><span>菜单浓度</span><span id="skinDensityVal" class="field-val">92%</span></label>
+                <label class="field-label" for="skinDensityRange"><span>侧栏与菜单不透明度</span><span id="skinDensityVal" class="field-val">92%</span></label>
                 <input type="range" id="skinDensityRange" min="70" max="100" value="92" />
               </div>
               <div class="field-row">
@@ -778,7 +829,7 @@
         <section id="paneWidgets" class="insp-pane" role="tabpanel" aria-labelledby="tabBtnWidgets">
           <div class="panel-section">
             <div class="section-head">
-              <h2 class="section-title">动态卡片组件 (≤6)</h2>
+              <h2 class="section-title" id="cardHeading">工坊卡片</h2>
               <button type="button" id="btnAddWidget" class="btn btn-sm">＋ 新增组件</button>
             </div>
             <div id="widgetsListTabs" class="chip-row"></div>
@@ -811,10 +862,17 @@
 
               <div class="field-row">
                 <div class="field-label">
-                  <label for="wgTextInput">文本 / 表达式</label>
+                  <label for="wgTextInput">工坊卡文字</label>
                   <button type="button" id="btnDeleteWidget" class="btn btn-ghost btn-sm" style="color:var(--err);">删除</button>
                 </div>
+                <p class="studio-hint">不勾选解析时按原文显示。双花括号可引用时间和日期，卡片前后顺序决定重叠时的显示顺序。</p>
                 <input id="wgTextInput" class="input-control" type="text" maxlength="180" />
+                <label><input id="wgDynamic" type="checkbox"> 解析双花括号表达式</label>
+                <div class="field-grid-3">
+                  <select class="select-control" aria-label="文字对齐" id="wgAlign"><option value="left">左对齐</option><option value="center">居中</option><option value="right">右对齐</option></select>
+                  <button type="button" class="btn btn-sm" id="moveUp">前移</button>
+                  <button type="button" class="btn btn-sm" id="moveDown">后移</button>
+                </div>
                 <div class="chip-row">
                   <button type="button" class="var-chip" data-insert="{{time}}">{{time}}</button>
                   <button type="button" class="var-chip" data-insert="{{today}}">{{today}}</button>
@@ -878,7 +936,7 @@
         <section id="paneProtocol" class="insp-pane" role="tabpanel" aria-labelledby="tabBtnProtocol">
           <div class="panel-section">
             <div class="section-head">
-              <h2 class="section-title">TABR03 二进制结构</h2>
+              <h2 class="section-title">作品包结构</h2>
               <span id="packetTotalReadout" class="field-val">0.00 MB</span>
             </div>
             <div class="packet-bar">
@@ -890,7 +948,8 @@
           </div>
 
           <div class="panel-section">
-            <div class="section-head"><h2 class="section-title">扩展源码级实时校验</h2></div>
+            <div class="section-head"><h2 class="section-title">导出前检查</h2></div>
+            <p class="studio-hint">格式检查与可读性检查分开。下载工程可继续编辑，导出作品用于扩展。确认时可修改作品名。</p>
             <ul id="validationChecklist" class="check-list"></ul>
           </div>
 
@@ -899,6 +958,7 @@
               <h2 class="section-title">Manifest JSON</h2>
               <div style="display:flex;gap:5px;">
                 <button type="button" id="btnCopyManifestJson" class="btn btn-sm">复制</button>
+                <button type="button" id="cancelJson" class="btn btn-sm">取消修改</button>
                 <button type="button" id="btnApplyManifestJson" class="btn btn-sm">应用</button>
               </div>
             </div>
@@ -907,7 +967,7 @@
 
           <div class="panel-section">
             <div class="field-grid-2">
-              <button type="button" id="btnSaveProjectBottom" class="btn">保存工程文件</button>
+              <button type="button" id="btnSaveProjectBottom" class="btn">下载工程</button>
               <button type="button" id="btnExportPackageBottom" class="btn btn-primary">导出 .tabrarium</button>
             </div>
             <button type="button" id="btnExtractRawMedia" class="btn" style="width:100%;">仅导出内嵌壁纸素材</button>
@@ -918,8 +978,26 @@
   </div>
 
   <!-- Tutorial Modal -->
-  <div id="tutorialModal" class="modal-backdrop" hidden>
-    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle">
+  <dialog id="naming" aria-labelledby="namingTitle">
+    <form id="namingForm" novalidate>
+      <h2 id="namingTitle"></h2>
+      <p class="studio-hint" id="namingHelp"></p>
+      <label for="outputName"><span id="nameLabel">作品名称</span><span id="nameCount"></span></label>
+      <input class="input-control" id="outputName" autocomplete="off" aria-describedby="nameError nameResult" placeholder="例如，暮色山岚" autofocus />
+      <div id="nameError" role="alert"></div>
+      <div id="nameResult"></div>
+      <div id="shareNotice"></div>
+      <button type="button" id="inspectBeforeSave" hidden></button>
+      <footer><button class="btn" type="button" id="cancelNaming">取消</button><button class="btn btn-primary" type="submit" id="confirmNaming"></button></footer>
+    </form>
+  </dialog>
+  <dialog id="problem" aria-labelledby="problemTitle">
+    <h2 id="problemTitle">请检查作品</h2><p id="problemText"></p>
+    <form method="dialog"><button class="btn btn-primary" autofocus>返回编辑</button></form>
+  </dialog>
+  <div id="loading" role="status" hidden>正在检查文件与原片… <button id="cancelImport" class="btn btn-sm">取消</button></div>
+  <dialog id="tutorialModal" class="modal-backdrop" aria-labelledby="tutorialTitle">
+    <div class="modal-dialog">
       <div class="modal-header">
         <h2 id="tutorialTitle">五步制作 Tabrarium 主题指南</h2>
         <button type="button" id="closeTutorialBtn" class="btn btn-ghost btn-sm">关闭</button>
@@ -931,7 +1009,7 @@
         </div>
         <div class="guide-step">
           <div class="guide-step-num">2</div>
-          <div><strong>导入壁纸或合成动态特效</strong>在「壁纸」面板上传图片/视频。若只有静态插画，可开启无缝动态特效并点击「烘培动态视频壁纸并装入」。</div>
+          <div><strong>导入壁纸或合成动态特效</strong>在「壁纸」面板上传图片/视频。若只有静态插画，可开启无缝动态特效并点击「合成视频并替换壁纸」。</div>
         </div>
         <div class="guide-step">
           <div class="guide-step-num">3</div>
@@ -939,23 +1017,23 @@
         </div>
         <div class="guide-step">
           <div class="guide-step-num">4</div>
-          <div><strong>智能取色与皮肤定制</strong>点击「智能取色」自动生成和谐的 6 色皮肤，编辑器会自动将外层 <code>look.accent</code> 锁定在扩展允许的 5 个预设枚举中，彻底避免格式报错。</div>
+          <div><strong>智能取色与皮肤定制</strong>点击「智能取色」自动生成和谐的 6 色皮肤，编辑器会自动将外层 <code>look.accent</code> 锁定在扩展允许的 5 个预设枚举中。</div>
         </div>
         <div class="guide-step">
           <div class="guide-step-num">5</div>
-          <div><strong>保存工程与导出成品</strong>「保存工程文件」可导出 <code>.tabrariumproj</code> 方便下次续作；确认右上角绿灯「校验通过」后点击「导出」即可获得可直接导入 Tabrarium 扩展的 <code>.tabrarium</code> 成品包。</div>
+          <div><strong>保存草稿与导出作品</strong>「保存草稿」只写入当前浏览器。用「下载工程」保留原片，超过 64 MiB 的工程请用本候选版打开。「导出」生成分享包。在扩展的创意工坊导入预览，保存到本机，再从已安装选择应用范围或放置组件。</div>
         </div>
         <div class="guide-step" style="background:var(--bg-subtle);border-radius:8px;padding:10px 12px;margin-top:4px;">
           <div class="guide-step-num" style="background:var(--ink-secondary);">规</div>
-          <div><strong>TABR03 二进制协议速览</strong>封包结构为 <code>"TABR03\r\n" (8B)</code> + <code>uint32LE JSON字节长 (4B)</code> + <code>UTF-8 清单 JSON (≤32KB)</code> + <code>原始媒体二进制流 (≤512MB)</code>；外层 <code>look.accent</code> 严格锁定为 5 枚举色之一，经典常显模式自动省略 <code>look.parts</code>。</div>
+          <div><strong>独立风格用 TABR03，其他作品用 TABR02</strong>8 字节签名含 CR LF，4 字节大端整数记录 UTF-8 清单长度（最多 32768 字节）。原片最多 512 MiB，单帧最多 1 亿像素。旧版可能仅支持 96 MiB、4800 万像素。</div>
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Toast -->
   <div id="toastNotice" class="toast-notice" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/studio-app.js?v=pwa8"></script>
+  <script type="module" src="./js/studio-app.js?v=studio10"></script>
 </body>
 </html>

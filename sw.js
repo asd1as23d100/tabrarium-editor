@@ -5,7 +5,7 @@
  */
 
 const CACHE_PREFIX = "tabrarium-studio-";
-const CACHE_NAME = `${CACHE_PREFIX}v8`;
+const CACHE_NAME = `${CACHE_PREFIX}studio10`;
 
 const MOBILE_UA_RE =
   /Android.*Mobile|iPhone|iPod|Windows Phone|IEMobile|Opera Mini|BlackBerry|HarmonyOS|OpenHarmony|ArkWeb|MicroMessenger|MQQBrowser|QQ\/|Quark|UCBrowser|MiuiBrowser|HeyTapBrowser|VivoBrowser|HuaweiBrowser|HonorBrowser|baiduboxapp|SogouMobileBrowser|AlipayClient|DingTalk|Lark|Feishu|Weibo|\bPhone\b|\bMobi(?:le)?\b/i;
@@ -14,11 +14,14 @@ const CORE_ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./styles.css?v=pwa8",
-  "./js/studio-app.js?v=pwa8",
-  "./js/tabrarium-protocol.js?v=pwa8",
-  "./js/palette-prompt.js?v=pwa8",
-  "./js/fx-compositor.js?v=pwa8",
+  "./styles.css?v=studio10",
+  "./preview.css?v=studio10",
+  "./js/preview.js?v=studio10",
+  "./js/projects.js?v=studio10",
+  "./js/studio-app.js?v=studio10",
+  "./js/tabrarium-protocol.js?v=studio10",
+  "./js/palette-prompt.js?v=studio10",
+  "./js/fx-compositor.js?v=studio10",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
 ];

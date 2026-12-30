@@ -26,7 +26,7 @@
   /* Ink */
   --ink-primary: #111827;
   --ink-secondary: #4b5563;
-  --ink-muted: #7b8494;
+  --ink-muted: #586478;
   --ink-on-accent: #ffffff;
 
   /* Calm Studio Primary Accent */
@@ -40,10 +40,10 @@
   --snap-center: #ec4899;
 
   /* Semantic Status */
-  --ok: #059669;
+  --ok: #047553;
   --ok-bg: #ecfdf5;
   --ok-border: #a7f3d0;
-  --warn: #d97706;
+  --warn: #954b07;
   --warn-bg: #fffbeb;
   --warn-border: #fde68a;
   --err: #dc2626;
@@ -80,7 +80,7 @@
   --shadow-menu: 0 14px 36px rgba(0, 0, 0, 0.55);
   --ink-primary: #f1f5f9;
   --ink-secondary: #a8b2c1;
-  --ink-muted: #707b8c;
+  --ink-muted: #9baac0;
   --accent: #3b82f6;
   --accent-hover: #60a5fa;
   --accent-soft: rgba(59, 130, 246, 0.14);
@@ -1690,6 +1690,7 @@ textarea {
   flex-direction: column;
   gap: 0.3cqw;
   max-width: 28cqw;
+  overflow-wrap:anywhere;
   backdrop-filter: blur(10px);
   cursor: grab;
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -2223,6 +2224,8 @@ input[type="range"]::-webkit-slider-thumb {
 
 /* ---------- Modal (Tutorial & Guide) ---------- */
 .modal-backdrop {
+  width:100vw; height:100vh; max-width:100vw; max-height:100vh;
+  border:0; color:var(--ink-primary);
   position: fixed;
   inset: 0;
   z-index: 120;
@@ -2233,7 +2236,7 @@ input[type="range"]::-webkit-slider-thumb {
   padding: 20px;
 }
 
-.modal-backdrop[hidden] {
+.modal-backdrop:not([open]) {
   display: none !important;
 }
 
@@ -2376,9 +2379,7 @@ input[type="range"]::-webkit-slider-thumb {
     grid-template-columns: 1fr;
   }
 
-  .menubar-center {
-    display: none;
-  }
+
 }
 
 /* ==========================================================================
@@ -2499,4 +2500,61 @@ html[data-device="mobile"] .modal-backdrop {
   .modal-backdrop {
     display: none !important;
   }
+}
+
+/* Editing and recovery */
+.edit-tools, #loading, #problem {
+  background:var(--bg-surface); color:var(--ink-primary);
+  border:1px solid var(--border-default); font-size:13px;
+}
+.edit-tools {display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 16px;border-width:0 0 1px}
+#modeNote {color:var(--ink-secondary);margin-inline-start:5px}
+#draftStatus {margin-left:auto;font-size:12px}
+#problem, #loading {
+  padding:20px; border-radius:14px; max-width:min(420px,90vw); margin:auto;
+  box-shadow:0 12px 64px #0f172a30; overflow-wrap:anywhere; line-height:1.6;
+}
+#problem::backdrop {background:#0f172a60}
+#problem h2 {font-size:17px}
+#problem p {margin:12px 0 18px}
+#loading {position:fixed;z-index:2000;inset:12% 0 auto;text-align:center}
+#localDrafts {margin:8px 0 18px;font-size:13px;color:var(--ink-secondary)}
+.welcome-bottom-row {margin-bottom:20px}
+#paneSkin:not(.builtin) .builtin-note,
+.builtin :is(.custom-only,#skinChoicesGrid,.callout-box,.field-row:has([id^=skin])) {display:none}
+.builtin-note,.check-item {font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+button:disabled {opacity:.5;cursor:not-allowed}
+:focus-visible {outline:3px solid #3888ed;outline-offset:2px}
+.tb-stage {max-width:min(100%,calc((100vh - 196px)*16/9))}
+.stage-statusbar {overflow-x:auto}
+.statusbar-group {flex:none}
+@media (max-width:1180px){
+  [data-view="editor"] .brand-name,.brand-back-hint {display:none}
+  .stage-statusbar .telemetry-item:not(:first-child),.telemetry-divider {display:none}
+}
+@media (max-width:980px){
+  .menubar {height:auto;flex-wrap:wrap;padding:8px;gap:6px}
+  .menubar-center {order:3;flex:1 0 100%;width:100%;justify-content:space-between}
+  .project-title-input {min-width:0;width:min(42vw,280px)}
+  .workbench {grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto}
+  .stage-column,.inspector-column {height:auto;min-width:0}
+  .stage-viewport-wrap {padding:10px}
+  .tb-stage {max-width:100%}
+  .edit-tools {padding:8px;gap:5px}
+  #modeNote {order:4;flex-basis:100%}
+  .inspector-body {overflow:visible}
+  .menubar-left,.menubar-right,.menubar-center {max-width:100%;flex-wrap:wrap}
+  .stage-statusbar {padding:0 8px}
+  .inspector-tabs {overflow-x:auto}
+}
+@media (max-width:560px){
+  .brand-name,.brand-back-hint {display:none}
+  .menubar-center {flex:1 0 100%}
+  .menubar-right {margin-left:auto}
+  .edit-tools .btn {padding:4px 7px}
+  .welcome-view {padding:14px}
+  .field-grid-3 {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after {animation:none!important;transition:none!important}
 }
