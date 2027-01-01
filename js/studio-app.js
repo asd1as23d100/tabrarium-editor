@@ -5,8 +5,8 @@
  * Smart Magnetic Auto-Snapping Guides, .tabrarium Round-Trip Unpack/Pack.
  */
 
-import {attachPreview,previewSkin,askName} from "./preview.js?v=studio10";
-import {saveLocal,listLocal,loadLocal,prepareProject,parseProject,makeProject} from "./projects.js?v=studio10";
+import {attachPreview,previewSkin,askName} from "./preview.js?v=studio11";
+import {saveLocal,listLocal,loadLocal,prepareProject,parseProject,makeProject} from "./projects.js?v=studio11";
 import {
   BUILT_INS, PREFS, checkManifest, readDesign,
   LIMITS,
@@ -29,16 +29,29 @@ import {
   validateWorkDetailed,
   packTabrarium,
   unpackTabrarium,
-} from "./tabrarium-protocol.js?v=studio10";
+} from "./tabrarium-protocol.js?v=studio11";
 
 import {
   contrastRatio,
   extractPaletteFromSource,
   buildWallpaperPrompt,
   buildUniversalAgentPrompt,
-} from "./palette-prompt.js?v=studio10";
+} from "./palette-prompt.js?v=studio11";
 
-import { DynamicFxCompositor } from "./fx-compositor.js?v=studio10";
+import { DynamicFxCompositor } from "./fx-compositor.js?v=studio11";
+
+import {
+  validateOpenWidgets,
+  compileCompatibleDraftForV0174,
+  createPoetrySlipOpenWidget,
+  createCourseCalendarOpenWidget,
+  createBlankOpenWidget,
+} from "./open-widgets.js?v=studio11";
+
+import {
+  createOpenWidgetsController,
+  cloneOpenWidgetFresh,
+} from "./open-widgets-ui.js?v=studio11";
 
 const $ = (id) => document.getElementById(id);
 
@@ -332,6 +345,148 @@ const DEMO_PRESETS = {
       },
     },
   },
+  qingshan: {
+    assetUrl: null,
+    fxPreset: "firefly_forest",
+    aiSubject: "Classical Chinese ink-wash green mountain ridges in morning mist with warm rice-paper horizon",
+    aiStyle: "ink_wash",
+    aiMood: "emerald_night",
+    openWidgetsFactory: () => [createPoetrySlipOpenWidget()],
+    draft: {
+      kind: "theme",
+      name: "青山入诗",
+      wall: {
+        source: "paint",
+        fit: "cover",
+        bright: 100,
+        blur: 0,
+        speed: "1",
+        a: "#142933",
+        b: "#cbb793",
+        angle: 164,
+        pattern: "hills",
+      },
+      items: [],
+      look: {
+        surface: "custom",
+        desktop: "minimal",
+        side: "left",
+        palette: "original",
+        tone: "night",
+        accent: "#fadd9c",
+        glass: 22,
+        opacity: 72,
+        size: 100,
+        space: 4,
+        showClock: "1",
+        showDate: "1",
+        showQuery: "1",
+        hideDock: "0",
+        showGuide: "1",
+        showGlass: "1",
+        showNames: "1",
+        skin: {
+          version: 1,
+          name: "青山诗笺",
+          palette: "松烟墨 · 宣纸金",
+          tone: "山岚青",
+          accent: "#e2b878",
+          text: "#f6f3eb",
+          panel: "#10202b",
+          field: "#0b1720",
+          clock: "#f6f3eb",
+          rim: "#88a9a6",
+          font: "serif",
+          search: "halo",
+          button: "soft",
+          dock: "float",
+          material: "frost",
+          motion: "lift",
+          glow: 10,
+          tracking: 2,
+          radius: 16,
+          density: 90,
+        },
+        preset: "",
+        parts: [
+          { id: "time", x: 0.25, y: 0.14, size: 84, visible: true },
+          { id: "today", x: 0.25, y: 0.34, size: 100, visible: true },
+          { id: "search", x: 0.25, y: 0.56, size: 66, visible: true },
+        ],
+      },
+    },
+  },
+  timetable: {
+    assetUrl: null,
+    fxPreset: "none",
+    aiSubject: "Calm academic study desk overlooking serene night campus lights",
+    aiStyle: "anime_film",
+    aiMood: "twilight_royal",
+    openWidgetsFactory: () => [createCourseCalendarOpenWidget()],
+    draft: {
+      kind: "theme",
+      name: "学林课表 · 课程日历",
+      wall: {
+        source: "paint",
+        fit: "cover",
+        bright: 100,
+        blur: 0,
+        speed: "1",
+        a: "#0f2236",
+        b: "#2e5c78",
+        angle: 152,
+        pattern: "glow",
+      },
+      items: [],
+      look: {
+        surface: "custom",
+        desktop: "bottom",
+        side: "left",
+        palette: "original",
+        tone: "night",
+        accent: "#bbecff",
+        glass: 22,
+        opacity: 74,
+        size: 100,
+        space: 4,
+        showClock: "1",
+        showDate: "1",
+        showQuery: "1",
+        hideDock: "0",
+        showGuide: "1",
+        showGlass: "1",
+        showNames: "1",
+        skin: {
+          version: 1,
+          name: "学林静夜",
+          palette: "天青 · 书院蓝",
+          tone: "静夜",
+          accent: "#38bdf8",
+          text: "#f1f5f9",
+          panel: "#0f172a",
+          field: "#0b1324",
+          clock: "#e0f2fe",
+          rim: "#60a5fa",
+          font: "line",
+          search: "halo",
+          button: "soft",
+          dock: "float",
+          material: "frost",
+          motion: "lift",
+          glow: 12,
+          tracking: 3,
+          radius: 18,
+          density: 92,
+        },
+        preset: "",
+        parts: [
+          { id: "time", x: 0.25, y: 0.20, size: 90, visible: true },
+          { id: "today", x: 0.25, y: 0.34, size: 100, visible: true },
+          { id: "search", x: 0.25, y: 0.49, size: 68, visible: true },
+        ],
+      },
+    },
+  },
 };
 
 /* ---------- Application State ---------- */
@@ -339,6 +494,22 @@ const state = {
   view: "welcome", // "welcome" | "editor"
   hasProject: false,
   draft: createBlankThemeDraft(false),
+  openWidgets: [],
+  selectedOpenWidgetIdx: -1,
+  selectedOpenElementId: null,
+  widgetSubtab: "open", // "open" | "legacy"
+  canvasMode: "edit", // "edit" | "interact"
+  downgradeMode: "downgrade_cards", // "downgrade_cards" | "appearance_only"
+  sim: {
+    preset: "live",
+    customDateIso: null,
+    clockBaseMs: null,
+    clockStartedAt: null,
+    longestText: false,
+    emptyData: false,
+    narrowScreen: false,
+    offline: false,
+  },
   mediaBlob: null,
   mediaUrl: null,
   mediaMeta: null,
@@ -427,8 +598,12 @@ function setViewMode(mode) {
 
 async function closeCurrentProject() {
   if (!allowReplace()) return;
+  openWidgetsCtrl?.stopRolloverTimer();
   timeline = []; saved = localRef = null; cursor = -1; pendingJson = false; importSeq++; $("loading").hidden = true;
   state.hasProject = false;
+  state.openWidgets = [];
+  state.selectedOpenWidgetIdx = -1;
+  state.selectedOpenElementId = null;
   state.selectedWidgetIdx = -1;
   fx.setConfig({ preset: "none" });
   setMedia(null,null);
@@ -505,14 +680,24 @@ function renderRecentList() {
 const initialFx = {...fx.config};
 let timeline = [], cursor = -1, saved = null, localRef = null;
 let pendingJson = false, importSeq = 0, coalesce = null, dragStart = null;
-let preview;
+let preview, openWidgetsCtrl;
 let saving = false, jsonBase = null, previewPaused = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function capture() {
   const draft = structuredClone(state.draft);
+  const openWidgets = structuredClone(state.openWidgets || []);
   const fxConfig = {...fx.config};
-  return {draft,fxConfig,blob:state.mediaBlob,meta:state.mediaMeta,index:state.selectedWidgetIdx,
-    key:JSON.stringify([draft,fxConfig])};
+  return {
+    draft,
+    openWidgets,
+    fxConfig,
+    blob:state.mediaBlob,
+    meta:state.mediaMeta,
+    index:state.selectedWidgetIdx,
+    openIndex:state.selectedOpenWidgetIdx,
+    openElId:state.selectedOpenElementId,
+    key:JSON.stringify([draft,fxConfig,openWidgets])
+  };
 }
 function dirty() {
   return state.hasProject && (pendingJson || saved !== timeline[cursor]);
@@ -556,9 +741,11 @@ function setMedia(blob, meta) {
   $("menuExtractMedia").disabled = !blob;
   if (url) (meta.isVideo ? vid : img).src = url;
 }
-function resetSession({draft,blob=null,meta=null,fxConfig}, ref=null, opened=false) {
+function resetSession({draft,blob=null,meta=null,fxConfig,openWidgets=[]}, ref=null, opened=false) {
   importSeq++;
+  openWidgetsCtrl?.stopRolloverTimer();
   $("loading").hidden = true;
+  $("safeUrlConfirmBar").hidden = true;
   pendingJson = false;
   coalesce = dragStart = saved = null;
   localRef = ref;
@@ -566,6 +753,21 @@ function resetSession({draft,blob=null,meta=null,fxConfig}, ref=null, opened=fal
   cursor = -1;
   state.hasProject = true;
   state.draft = draft;
+  state.openWidgets = structuredClone(openWidgets || []);
+  state.selectedOpenWidgetIdx = state.openWidgets.length ? 0 : -1;
+  state.selectedOpenElementId = state.openWidgets[0]?.elements?.[0]?.id || null;
+  state.widgetSubtab = state.openWidgets.length || !draft.items?.length ? "open" : "legacy";
+  state.canvasMode = "edit";
+  state.sim = {
+    preset: "live",
+    customDateIso: null,
+    clockBaseMs: null,
+    clockStartedAt: null,
+    longestText: false,
+    emptyData: false,
+    narrowScreen: false,
+    offline: false,
+  };
   state.pureWallView = false;
   preview.reset();
   state.selectedWidgetIdx = draft.items?.length ? 0 : -1;
@@ -573,13 +775,16 @@ function resetSession({draft,blob=null,meta=null,fxConfig}, ref=null, opened=fal
   if (fxConfig) fx.setConfig(fxConfig);
   setMedia(blob,meta);
   setViewMode("editor");
-  switchTab(draft.kind === "widget" ? "widgets" : draft.kind === "wall" || !blob && draft.wall.source === "file" ? "media" : "layout");
+  switchTab(state.openWidgets.length || draft.kind === "widget" ? "widgets" : draft.kind === "wall" || !blob && draft.wall.source === "file" ? "media" : "layout");
   if (opened) saved = timeline[cursor];
   refreshHistory();
 }
 function restore(entry) {
   state.draft = structuredClone(entry.draft);
+  state.openWidgets = structuredClone(entry.openWidgets || []);
   state.selectedWidgetIdx = entry.index;
+  state.selectedOpenWidgetIdx = entry.openIndex ?? (state.openWidgets.length ? 0 : -1);
+  state.selectedOpenElementId = entry.openElId ?? (state.openWidgets[0]?.elements?.[0]?.id || null);
   fx.setConfig(entry.fxConfig);
   setMedia(entry.blob, entry.meta);
   coalesce = null;
@@ -604,7 +809,7 @@ async function nameOutput(action) {
   if (state.view !== "editor") setViewMode("editor");
   track();
   const entry=timeline[cursor];
-  const result=await askName(action,entry,{review:preview.review,hasFx:fx.isActive()});
+  const result=await askName(action,entry,{review:preview.review,hasFx:fx.isActive(),downgradeMode:state.downgradeMode});
   if (!result) return;
   if (entry !== timeline[cursor]) return notify("作品已变更，请重新确认名称");
   if (action !== "media" && state.draft.name!==result.name) {
@@ -623,9 +828,9 @@ async function persist(copy = false) {
   $("saveDraft").disabled = true;
   $("draftStatus").textContent = "正在保存";
   try {
-    const {draft,blob,fxConfig} = entry;
+    const {draft,blob,fxConfig,openWidgets} = entry;
     await prepareProject(entry);
-    localRef = await saveLocal({draft,blob,fxConfig},copy ? null : localRef);
+    localRef = await saveLocal({draft,blob,fxConfig,openWidgets},copy ? null : localRef);
     saved = entry;
     notify(entry === timeline[cursor] ? "草稿已保存在此浏览器，可在首页重新打开" : "先前版本已保存，最新编辑仍待保存");
     renderDrafts();
@@ -646,7 +851,8 @@ async function renderDrafts() {
     for (const row of rows) {
       const btn = document.createElement("button");
       btn.className = "welcome-list-btn";
-      btn.textContent = (row.name || "未命名") + " · " + new Date(row.updated).toLocaleString();
+      const owTag = row.openCount ? ` · 含${row.openCount}个开放组件` : "";
+      btn.textContent = (row.name || "未命名") + owTag + " · " + new Date(row.updated).toLocaleString();
       btn.onclick = () => receive(async () => {
         const data = await loadLocal(row.id);
         const snapshot = await prepareProject(data);
@@ -673,7 +879,7 @@ async function saveProjectFile() {
     a.download = output.filename;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    notify(entry.blob?.size > 64*1024*1024 ? "已请求下载含原片的大工程，请用候选版打开" : "已请求下载工程，请检查下载结果");
+    notify(entry.blob?.size > 64*1024*1024 ? "已请求下载含原片的大工程，请用候选版打开" : "已请求下载完整工程 (.tabrariumproj)，请检查下载结果");
   } catch (err) { reportFailure("工程下载失败，修改仍保留。" + err.message); }
 }
 
@@ -703,7 +909,18 @@ function openNewProject(useGradient = false, widget = false) {
   if (!allowReplace()) return;
   const draft = widget ? {name:"新建桌面组件",kind:"widget",items:[newCard()]} : createBlankThemeDraft(useGradient);
   resetSession({draft});
+  if (widget) state.widgetSubtab = "legacy";
+  syncAll();
   switchTab(widget ? "widgets" : useGradient ? "skin" : "media");
+}
+function openNewOpenWidgetProject() {
+  if (!allowReplace()) return;
+  const draft = createBlankThemeDraft(true);
+  draft.name = "新建开放式组件";
+  const ow = createBlankOpenWidget();
+  resetSession({draft, openWidgets:[ow]});
+  switchTab("widgets");
+  notify("已创建开放式自由组件工作台，可在右侧增删元素、导入本地数据表或切换交互预览");
 }
 function newCard() {
   return {type:"note", text:"{{hour < 12 ? '早安' : '你好'}} · {{time}}", dynamic:true,
@@ -722,19 +939,60 @@ function loadDemoPreset(key) {
       blob = raw.slice(0,raw.size,preset.assetMime);
     }
     const meta = blob && await probeMediaDimensions(blob);
+    const openWidgets = preset.openWidgetsFactory ? preset.openWidgetsFactory() : [];
     return () => {
       if (!allowReplace()) return;
       $("aiSubjectInput").value = preset.aiSubject;
       $("aiStyleSelect").value = preset.aiStyle;
       $("aiMoodSelect").value = preset.aiMood;
-      resetSession({draft:structuredClone(preset.draft),blob,meta,fxConfig:{preset:preset.fxPreset}});
+      resetSession({draft:structuredClone(preset.draft),blob,meta,fxConfig:{preset:preset.fxPreset},openWidgets});
+      if (openWidgets.length) {
+        notify(`已载入「${preset.draft.name}」· 可点击画布上方「交互预览」直接体验组件交互`);
+      }
     };
   });
 }
 function handleIncomingFile(file) {
   if (!file) return;
   receive(async () => {
+    if (/\.tabwidget\.json$/i.test(file.name)) {
+      const parsed = JSON.parse(await file.text());
+      const w = parsed.widget || parsed;
+      const check = validateOpenWidgets([w]);
+      if (!check.ok) throw Error(check.issues[0]);
+      return () => {
+        const fresh = cloneOpenWidgetFresh(w);
+        if (!state.hasProject || state.view !== "editor") {
+          const draft = createBlankThemeDraft(true);
+          draft.name = fresh.name.slice(0, 40);
+          resetSession({draft, openWidgets:[fresh]});
+        } else {
+          openWidgetsCtrl.addOpenWidgetInstance(fresh);
+          switchTab("widgets");
+        }
+        notify(`已导入开放式组件模板「${fresh.name}」`);
+      };
+    }
     if (/\.(tabrariumproj|json)$/i.test(file.name)) {
+      const textPeek = await file.slice(0, 256).text();
+      if (textPeek.includes('"tabrarium-open-widget-template-v1"')) {
+        const parsed = JSON.parse(await file.text());
+        const w = parsed.widget;
+        const check = validateOpenWidgets([w]);
+        if (!check.ok) throw Error(check.issues[0]);
+        return () => {
+          const fresh = cloneOpenWidgetFresh(w);
+          if (!state.hasProject || state.view !== "editor") {
+            const draft = createBlankThemeDraft(true);
+            draft.name = fresh.name.slice(0, 40);
+            resetSession({draft, openWidgets:[fresh]});
+          } else {
+            openWidgetsCtrl.addOpenWidgetInstance(fresh);
+            switchTab("widgets");
+          }
+          notify(`已导入开放式组件模板「${fresh.name}」`);
+        };
+      }
       const project = await parseProject(file);
       return () => { if (allowReplace()) resetSession(project,null,true); };
     }
@@ -849,9 +1107,11 @@ function bindEditing() {
 }
 function syncKind() {
   const {kind,look,wall} = state.draft;
-  const allowed = {layout:kind === "theme",skin:kind === "theme",media:!!wall,widgets:!!state.draft.items,protocol:true};
+  const owCount = state.openWidgets?.length || 0;
+  const allowed = {layout:kind === "theme",skin:kind === "theme",media:!!wall,widgets:kind !== "wall",protocol:true};
   for (const b of document.querySelectorAll(".insp-tab")) b.disabled = !allowed[b.dataset.tab];
   if (!allowed[state.activeTab]) switchTab(kind === "widget" ? "widgets" : "media");
+  $("simBar").hidden = kind === "wall";
   $("surface").value = look?.surface || "custom";
   $("palette").value = look?.palette || "original";
   $("tone").value = look?.tone || "classic";
@@ -861,26 +1121,43 @@ function syncKind() {
   $("cardHeading").textContent = kind === "widget" ? "独立工坊卡 · 1 张" : "工坊卡片 · " + (state.draft.items?.length || 0) + " / 6";
   $("btnAddWidget").disabled = kind !== "theme" || state.draft.items?.length >= 6;
   $("btnExtractRawMedia").disabled = !state.mediaBlob;
-  $("modeNote").textContent = kind === "widget" ? "独立工坊卡 · 不包含本机应用数据" :
-    BUILT_INS.includes(wall?.source) ? "内置引用 · 请在扩展核对原图是否可用" :
-    kind === "wall" ? "独立壁纸 · 不包含布局与组件" :
-    look.skin ? "独立风格 · TABR03" : "内置风格 · TABR02 · 近似预览";
+  $("modeNote").textContent =
+    owCount > 0
+      ? `含 ${owCount} 个开放式组件（原型 · 完整工程保存 / v0.17.4 降级导出）`
+      : kind === "widget"
+      ? "独立工坊卡 · 不包含本机应用数据"
+      : BUILT_INS.includes(wall?.source)
+      ? "内置引用 · 请在扩展核对原图是否可用"
+      : kind === "wall"
+      ? "独立壁纸 · 不包含布局与组件"
+      : look.skin
+      ? "独立风格 · TABR03"
+      : "内置风格 · TABR02 · 近似预览";
   $("partsEditorSection").inert = !!look?.preset || look?.desktop === "classic";
 }
 function changeKind(kind) {
   const d = state.draft;
   if (kind === d.kind) return;
-  if (kind !== "theme" && !confirm("仅保留" + (kind === "wall" ? "壁纸" : "选中的一张工坊卡") + "。其他内容可用撤销恢复，建议先保存草稿。继续？")) return;
+  if (kind !== "theme" && !confirm("仅保留" + (kind === "wall" ? "壁纸（清空组件）" : "组件（清空壁纸）") + "。其他内容可用撤销恢复，建议先保存草稿。继续？")) return;
   d.kind = kind;
   if (kind === "widget") {
     d.items = [d.items?.[state.selectedWidgetIdx] || d.items?.[0] || newCard()];
     state.selectedWidgetIdx = 0;
+    if (state.openWidgets?.length > 1) {
+      state.openWidgets = [state.openWidgets[Math.max(0, state.selectedOpenWidgetIdx)]];
+      state.selectedOpenWidgetIdx = 0;
+    }
+    for (const ow of state.openWidgets || []) ow.slot = "free";
     delete d.wall;
     setMedia(null,null);
     fx.setConfig(initialFx);
   } else d.wall ??= createBlankThemeDraft(true).wall;
-  if (kind === "wall") { delete d.items; state.selectedWidgetIdx = -1; }
-  else d.items ??= [];
+  if (kind === "wall") {
+    delete d.items;
+    state.selectedWidgetIdx = -1;
+    state.openWidgets = [];
+    state.selectedOpenWidgetIdx = -1;
+  } else d.items ??= [];
   if (kind !== "theme") delete d.look;
   else d.look ??= createBlankThemeDraft().look;
   syncAll();
@@ -979,8 +1256,14 @@ function computeMagneticSnap(rawStageX, rawStageY, excludeKey, altBypass = false
   const items = state.draft.items || [];
   items.forEach((it, idx) => {
     if (`widget:${idx}` === excludeKey) return;
-    xTargets.push({ pos: it.x / 100, label: `对齐组件${idx + 1}` });
-    yTargets.push({ pos: it.y / 100, label: `对齐组件${idx + 1}` });
+    xTargets.push({ pos: it.x / 100, label: `对齐卡片${idx + 1}` });
+    yTargets.push({ pos: it.y / 100, label: `对齐卡片${idx + 1}` });
+  });
+
+  (state.openWidgets || []).forEach((ow, idx) => {
+    if (`openwidget:${idx}` === excludeKey || (ow.slot && ow.slot !== "free")) return;
+    xTargets.push({ pos: (ow.x ?? 50) / 100, label: `对齐 ${ow.name || "开放组件"}` });
+    yTargets.push({ pos: (ow.y ?? 50) / 100, label: `对齐 ${ow.name || "开放组件"}` });
   });
 
   let snappedX = rawStageX;
@@ -1314,11 +1597,15 @@ function syncStageVisuals() {
     hud.classList.toggle("no-show-names", l.showNames === "0");
     hud.classList.toggle("is-dock-hidden", l.hideDock === "1");
 
-    const cal = calendarValues(new Date());
+    const simNow = openWidgetsCtrl ? openWidgetsCtrl.currentSimDate() : new Date();
+    const cal = calendarValues(simNow);
     const timeNode = $("partTimeContent");
     if (s.font === "line") timeNode.innerHTML = renderLineClockSVG(cal.time, s.tracking);
     else timeNode.textContent = cal.time;
     $("partTodayContent").textContent = cal.todayLong;
+    if (l.desktop === "classic") {
+      $("tbClassicCalendar").innerHTML = buildClassicCalendarHTML(simNow);
+    }
 
     $("tbHeaderBar").hidden = false;
     const hasDock = l.desktop === "bottom" || l.desktop === "side";
@@ -1380,6 +1667,7 @@ function syncStageVisuals() {
 
   syncPlayback();
   renderStageWidgets();
+  openWidgetsCtrl?.renderStageOpenWidgets();
 }
 
 function renderStageWidgets() {
@@ -1388,7 +1676,7 @@ function renderStageWidgets() {
   if (state.draft.kind === "wall") return;
 
   const items = state.draft.items || [];
-  const now = new Date();
+  const now = openWidgetsCtrl ? openWidgetsCtrl.currentSimDate() : new Date();
   const cal = calendarValues(now);
   const fontStack = {
     sans: '-apple-system,"PingFang SC",sans-serif',
@@ -1587,6 +1875,7 @@ function syncInspectorControls() {
   $("lookSpaceVal").textContent = l.space;
 
   syncWidgetsInspector();
+  openWidgetsCtrl?.syncInspector();
   updateAiPromptPreview();
   syncViewMenuChecks();
 }
@@ -1637,23 +1926,44 @@ function syncWidgetsInspector() {
   $("wgTiltVal").textContent = `${active.tilt ?? 0}°`;
 }
 
+function getCompiledWireDraft() {
+  const simNow = openWidgetsCtrl ? openWidgetsCtrl.currentSimDate() : new Date();
+  return compileCompatibleDraftForV0174(state.draft, state.openWidgets, state.downgradeMode, simNow);
+}
+
 function syncValidationAndTelemetry() {
   track();
-  const report = validateWorkDetailed(state.draft, state.mediaBlob, state.mediaMeta);
+  const wireDraft = getCompiledWireDraft();
+  const report = validateWorkDetailed(wireDraft, state.mediaBlob, state.mediaMeta);
+  const owReport = validateOpenWidgets(state.openWidgets || []);
 
-  const failedChecks = report.checks.filter((c) => !c.ok);
+  const allChecks = [...report.checks];
+  if (state.openWidgets?.length) {
+    allChecks.push({
+      title: "开放式组件与离线数据沙盒",
+      ok: owReport.ok,
+      detail: owReport.ok
+        ? `${state.openWidgets.length} 个开放组件 · 本地载荷 ${(owReport.payloadBytes / 1024).toFixed(1)} / 512 KB（工程无损 / v0.17.4 自动降级）`
+        : owReport.issues[0],
+      isOpenWidgetCheck: true,
+    });
+  }
+  const overallOk = report.ok && owReport.ok;
+
+  const failedChecks = allChecks.filter((c) => !c.ok);
   const onlyMissingMedia =
-    !report.ok &&
+    !overallOk &&
     failedChecks.length === 1 &&
     !state.mediaBlob &&
     state.draft.kind !== "widget" &&
-    state.draft.wall?.source === "file";
+    state.draft.wall?.source === "file" &&
+    owReport.ok;
 
   const pill = $("validationStatusPill");
   pill.classList.toggle("is-warn", onlyMissingMedia);
-  pill.classList.toggle("is-err", !report.ok && !onlyMissingMedia);
-  $("validationStatusText").textContent = report.ok ? "校验通过" : onlyMissingMedia ? "待选壁纸" : "待完善";
-  $("btnExportPackage").classList.toggle("is-dimmed", !report.ok);
+  pill.classList.toggle("is-err", !overallOk && !onlyMissingMedia);
+  $("validationStatusText").textContent = overallOk ? "校验通过" : onlyMissingMedia ? "待选壁纸" : "待完善";
+  $("btnExportPackage").classList.toggle("is-dimmed", !overallOk);
 
   $("pktMagic").textContent = `${report.magic.trim()}\\r\\n`;
   $("pktLen").textContent = `${report.headerBytes} B`;
@@ -1664,7 +1974,7 @@ function syncValidationAndTelemetry() {
 
   const ul = $("validationChecklist");
   ul.innerHTML = "";
-  for (const c of report.checks) {
+  for (const c of allChecks) {
     const li = document.createElement("li");
     li.className = `check-item ${c.ok ? "ok" : "err"}`;
     const box = document.createElement("div"), title = document.createElement("strong");
@@ -1681,8 +1991,18 @@ function syncValidationAndTelemetry() {
       go.className = "btn btn-sm";
       go.textContent = "前往修改";
       go.onclick = () => {
+        if (c.isOpenWidgetCheck) {
+          state.widgetSubtab = "open";
+          switchTab("widgets");
+          $("owNameInput")?.focus();
+          return;
+        }
         const match = c.detail.match(/^items\[(\d+)\]/);
-        if (match) { state.selectedWidgetIdx = Number(match[1]); syncWidgetsInspector(); }
+        if (match) {
+          state.widgetSubtab = "legacy";
+          state.selectedWidgetIdx = Number(match[1]);
+          syncWidgetsInspector();
+        }
         const field = c.detail.startsWith("name") ? "workNameInput" : match ? (c.detail.includes(".date") ? "wgDateInput" : "wgTextInput") :
           c.detail.startsWith("wall") ? "wallSourceSelect" : c.detail.startsWith("look.skin") ? "skinNameInput" : "manifestJsonEditor";
         switchTab(match ? "widgets" : field === "wallSourceSelect" ? "media" : field === "skinNameInput" ? "skin" : "protocol");
@@ -1854,6 +2174,7 @@ function bindMenuBar() {
       const act = btn.dataset.action;
       if (act === "new-blank-theme") openNewProject(false);
       else if (act === "new-gradient-theme") openNewProject(true);
+      else if (act === "new-open-widget") openNewOpenWidgetProject();
       else if (act === "new-widget") {
         openNewProject(true,true);
       } else if (act === "open-project") $("projectOpenInput").click();
@@ -1969,12 +2290,17 @@ async function bakeDynamicVideoIntoTheme() {
 
 async function exportTabrariumFile() {
   try {
-    const check = validateWorkDetailed({...state.draft,name:"检查"},state.mediaBlob,state.mediaMeta);
+    const owCheck = validateOpenWidgets(state.openWidgets || []);
+    if (!owCheck.ok) throw Error(owCheck.issues[0]);
+    const preWire = getCompiledWireDraft();
+    const check = validateWorkDetailed({...preWire,name:"检查"},state.mediaBlob,state.mediaMeta);
     if (!check.ok) throw Error(check.checks.find(c=>!c.ok).detail);
     const output=await nameOutput("export");
     if (!output) return;
-    const {draft,blob:media,meta} = capture();
-    const blob = await packTabrarium(draft,media,meta);
+    const {blob:media,meta} = capture();
+    const exportWireDraft = getCompiledWireDraft();
+    exportWireDraft.name = state.draft.name;
+    const blob = await packTabrarium(exportWireDraft,media,meta);
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -1982,7 +2308,11 @@ async function exportTabrariumFile() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 25000);
     saveRecentEntry(state.draft.name, state.draft.kind);
-    notify(`已请求下载「${output.filename}」(${(blob.size / 1e6).toFixed(2)} MB)`);
+    notify(
+      state.openWidgets?.length
+        ? `已请求下载 v0.17.4 兼容分享包「${output.filename}」；记得同时「下载工程」无损保留开放组件与本地数据`
+        : `已请求下载「${output.filename}」(${(blob.size / 1e6).toFixed(2)} MB)`
+    );
   } catch (err) {
     switchTab("protocol");
     reportFailure(err.message);
@@ -2062,6 +2392,7 @@ function bindEvents() {
   $("btnPortalTutorial").addEventListener("click", () => ($("tutorialModal").showModal()));
 
   $("welcomeNewBlank").addEventListener("click", () => openNewProject(false));
+  $("welcomeNewOpenWidget")?.addEventListener("click", () => openNewOpenWidgetProject());
   $("welcomeOpenFile").addEventListener("click", () => $("fileImportInput").click());
   $("welcomeOpenGradient").addEventListener("click", () => openNewProject(true));
   document.querySelectorAll("[data-welcome-demo]").forEach((b) => {
@@ -2536,13 +2867,27 @@ function boot() {
   }
 
   initDynamicForms();
+  openWidgetsCtrl = createOpenWidgetsController({
+    state,
+    syncAll,
+    switchTab,
+    notify,
+    reportFailure,
+    startStageDrag,
+    getActiveSkin: () =>
+      state.draft.look ? previewSkin(state.draft.look, createBlankThemeDraft().look.skin) : createBlankThemeDraft().look.skin,
+  });
+  openWidgetsCtrl.bindEvents();
   bindMenuBar();
   bindStagePartDragging();
   bindEvents();
   bindEditing();
   preview=attachPreview({state,syncAll,switchTab,notify});
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{ if (state.draft.look?.tone==="system") syncAll(); });
-  new ResizeObserver(fitCards).observe($("tbStage"));
+  new ResizeObserver(() => {
+    fitCards();
+    openWidgetsCtrl?.fitOpenCards();
+  }).observe($("tbStage"));
   document.addEventListener("visibilitychange",syncPlayback);
   startLiveFxLoop();
   setViewMode("welcome");

@@ -1,4 +1,5 @@
-import {checkManifest, readDesign, probeMediaDimensions} from "./tabrarium-protocol.js?v=studio10";
+import {checkManifest, readDesign, probeMediaDimensions} from "./tabrarium-protocol.js?v=studio11";
+import {validateOpenWidgets} from "./open-widgets.js?v=studio11";
 
 // One record per project. Compare and write inside the same IndexedDB transaction.
 function transaction(mode, run) {
@@ -39,8 +40,8 @@ export function listLocal() {
     req.onsuccess = () => {
       const c = req.result;
       if (!c) return done(rows.sort((a,b) => b.updated - a.updated));
-      const {id,draft,updated} = c.value;
-      rows.push({id, name:draft.name, updated});
+      const {id,draft,openWidgets,updated} = c.value;
+      rows.push({id, name:draft.name, openCount:openWidgets?.length || 0, updated});
       c.continue();
     };
   });
@@ -56,13 +57,23 @@ const v1 = "tabrarium-studio-project-v1";
 const v2 = "tabrarium-studio-project-v2";
 const prefix = "STPROJ2\n"; // private project only, never a workshop file
 const maxJson = 96 * 1024 * 1024;
+const maxHeadV2 = 1024 * 1024; // 1 MiB metadata budget for openWidgets + 366-row offline datasets
 
-export async function makeProject({draft,fxConfig,blob}) {
-  const doc = {format:v1,savedAt:new Date().toISOString(),draft,fxConfig,media:null};
+export async function makeProject({draft,fxConfig,blob,openWidgets}) {
+  const cleanOpen = Array.isArray(openWidgets) && openWidgets.length ? structuredClone(openWidgets) : undefined;
+  const doc = {
+    format:v1,
+    savedAt:new Date().toISOString(),
+    draft,
+    fxConfig,
+    ...(cleanOpen ? {openWidgets:cleanOpen} : {}),
+    media:null
+  };
   if (blob?.size > 64 * 1024 * 1024) {
     doc.format = v2;
     doc.media = {mime:blob.type,bytes:blob.size};
     const head = new TextEncoder().encode(JSON.stringify(doc));
+    if (head.length > maxHeadV2) throw Error("工程元数据与本地数据表超过 1 MiB 上限");
     const size = new DataView(new ArrayBuffer(4));
     size.setUint32(0, head.length);
     return new Blob([prefix,size,head,blob], {type:"application/octet-stream"});
@@ -83,7 +94,7 @@ export async function parseProject(file) {
   let doc, blob = null;
   if (await file.slice(0,8).text() === prefix) {
     const length = new DataView(await file.slice(8,12).arrayBuffer()).getUint32(0);
-    if (!length || length > 65536) throw Error("工程清单长度异常");
+    if (!length || length > maxHeadV2) throw Error("工程清单长度异常");
     doc = JSON.parse(await file.slice(12,12+length).text());
     if (doc.format !== v2 || doc.media?.bytes !== file.size - 12 - length)
       throw Error("工程媒体长度不符");
@@ -100,12 +111,12 @@ export async function parseProject(file) {
       blob = new Blob([bytes],{type:mime});
     }
   }
-  for (const k of Object.keys(doc)) if (!["format","savedAt","draft","fxConfig","media"].includes(k))
+  for (const k of Object.keys(doc)) if (!["format","savedAt","draft","fxConfig","media","openWidgets"].includes(k))
     throw Error("工程含未知字段 " + k + "，请保留源稿");
-  return prepareProject({draft:doc.draft,fxConfig:doc.fxConfig,blob},doc.format === v1);
+  return prepareProject({draft:doc.draft,fxConfig:doc.fxConfig,blob,openWidgets:doc.openWidgets || []},doc.format === v1);
 }
 
-export async function prepareProject({draft,fxConfig,blob}, legacy = false) {
+export async function prepareProject({draft,fxConfig,blob,openWidgets = []}, legacy = false) {
   const d = structuredClone(draft);
   // v1 kept inactive controls even when a preset was selected.
   if (legacy) {
@@ -124,6 +135,13 @@ export async function prepareProject({draft,fxConfig,blob}, legacy = false) {
   }
   for (const k of ["name","palette","tone"]) if (test.look?.skin?.[k] === "") test.look.skin[k] = "草稿";
   checkManifest(test, null, true);
+  if (openWidgets !== undefined) {
+    if (!Array.isArray(openWidgets)) throw Error("openWidgets 必须为数组");
+    if (openWidgets.length) {
+      const owCheck = validateOpenWidgets(openWidgets);
+      if (!owCheck.ok) throw Error(owCheck.issues[0]);
+    }
+  }
   if (fxConfig) {
     for (const [k,v] of Object.entries(fxConfig)) {
       if (k === "preset" && typeof v === "string" && /^[a-z0-9_]{1,48}$/i.test(v) && !Object.hasOwn(Object.prototype,v)) continue;
@@ -133,5 +151,11 @@ export async function prepareProject({draft,fxConfig,blob}, legacy = false) {
       throw Error("fxConfig." + k + " 不受支持，请保留源稿");
     }
   }
-  return {draft:readDesign(data),fxConfig,blob,meta:blob ? await probeMediaDimensions(blob) : null};
+  return {
+    draft:readDesign(data),
+    fxConfig,
+    blob,
+    openWidgets:structuredClone(openWidgets || []),
+    meta:blob ? await probeMediaDimensions(blob) : null
+  };
 }

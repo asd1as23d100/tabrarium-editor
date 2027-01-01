@@ -1,5 +1,5 @@
-import {contrastRatio} from "./palette-prompt.js?v=studio10";
-import {hexToRgb, isLightColor, nearestOuterAccent} from "./tabrarium-protocol.js?v=studio10";
+import {contrastRatio} from "./palette-prompt.js?v=studio11";
+import {hexToRgb, isLightColor, nearestOuterAccent} from "./tabrarium-protocol.js?v=studio11";
 
 const $ = id => document.getElementById(id);
 const modes = {minimal:"极简侧栏",side:"侧边 Dock",bottom:"底部 Dock",classic:"经典常显"};
@@ -343,15 +343,15 @@ export function attachPreview({state,syncAll,switchTab,notify}) {
   return {update,guide,reset,review,close,enlarge};
 }
 
-const placeholder=/^(?:未命名(?:空白)?(?:主题|壁纸|作品|工程|组件)?|新建(?:渐变主题|桌面组件|主题|壁纸|组件))$/;
+const placeholder=/^(?:未命名(?:空白)?(?:主题|壁纸|作品|工程|组件)?|新建(?:渐变主题|桌面组件|开放式组件|自由组件|主题|壁纸|组件))$/;
 const actions = {draft:"保存草稿",copy:"另存副本",project:"下载工程",export:"导出作品",media:"导出原片"};
 const safeFilename = text => {
   let safe=text.replace(/[\\/:*?"<>|]/g,"-").replace(/[. ]+$/g,"");
   if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(safe)) safe="_"+safe;
   return safe;
 };
-export function askName(action,entry,{review,hasFx}) {
-  const {draft,blob}=entry;
+export function askName(action,entry,{review,hasFx,downgradeMode="downgrade_cards"}) {
+  const {draft,blob,openWidgets=[]}=entry;
   const dialog=$("naming"),input=$("outputName"),raw=action==="media",share=action==="export";
   const download=raw||share||action==="project";
   const title=actions[action],name=draft.name.trim(),blank=!name||placeholder.test(name);
@@ -360,14 +360,19 @@ export function askName(action,entry,{review,hasFx}) {
   $("nameLabel").textContent=raw?"原片文件名":"作品名称";
   $("namingHelp").textContent=raw?"只下载原始素材，不修改作品名称。":
     share?"作品名将写入分享包，并同步到当前编辑稿。":
-    action==="project"?"在电脑上保存可继续编辑的工程，包含原片。":
-    action==="copy"?"在此浏览器另存一份草稿，原草稿保持不变。":
-    "保存在此浏览器，可从首页的本机草稿继续编辑。";
+    action==="project"?(openWidgets.length?"在电脑上无损保存完整工程（含原片、"+openWidgets.length+" 个开放式组件及全部本地离线数据表）。":"在电脑上保存可继续编辑的工程，包含原片。"):
+    action==="copy"?"在此浏览器另存一份草稿（含开放组件与本地数据），原草稿保持不变。":
+    "保存在此浏览器（含开放组件与本地数据），可从首页的本机草稿继续编辑。";
   input.value=blank?"":action==="copy" ? Array.from(name).reduce((a,c)=>a.length+c.length<=35?a+c:a,"")+" · 副本" : name;
   $("confirmNaming").textContent=title;
+  const openExportNote = !openWidgets.length ? "" :
+    downgradeMode === "appearance_only"
+      ? `含 ${openWidgets.length} 个开放式组件：当前选择「仅导出外观」，开放组件与本地数据表不会写入 v0.17.4 分享包（请同时下载 .tabrariumproj 完整工程保存）。`
+      : `含 ${openWidgets.length} 个开放式组件：已按 v0.17.4 (TABR02/03) 规范安全降级为兼容工坊卡快照，动态数据表与点击交互仅保存在 .tabrariumproj 工程中。`;
   const notices=share ? [
-    draft.items?.length ? "包含 "+draft.items.length+" 张工坊卡的文字和日期。" : "",
-    draft.kind==="theme" && !draft.items.length ? "应用时选择替换组件会清空旧工坊卡。" : "",
+    openExportNote,
+    draft.items?.length ? "包含 "+draft.items.length+" 张 v0.17.4 工坊卡的文字和日期。" : "",
+    draft.kind==="theme" && !draft.items.length && (!openWidgets.length || downgradeMode==="appearance_only") ? "应用时选择替换组件会清空旧工坊卡。" : "",
     blob?"原片及其元数据会一同分享。旧版可能限制 96 MiB、4800 万像素。":"",
     hasFx?"未合成的预览特效不会写入。":"",
     "请确认素材分享权。作品不含工程历史、授权或本机应用数据。"

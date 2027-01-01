@@ -42,8 +42,9 @@
     html[data-device="mobile"] .dropzone-banner,
     html[data-device="mobile"] .modal-backdrop { display: none !important; }
   </style>
-  <link rel="stylesheet" href="./styles.css?v=studio10" />
-  <link rel="stylesheet" href="./preview.css?v=studio10" />
+  <link rel="stylesheet" href="./styles.css?v=studio11" />
+  <link rel="stylesheet" href="./preview.css?v=studio11" />
+  <link rel="stylesheet" href="./open-widgets.css?v=studio11" />
 </head>
 <body data-view="welcome" data-has-project="false">
   <!-- Mobile Access Gate: Block mobile entry & prompt user to open on Desktop -->
@@ -77,6 +78,9 @@
   <input id="fileImportInput" type="file" hidden accept=".tabrarium,.tabrariumproj,.json,.png,.jpg,.jpeg,.webp,.gif,.avif,.mp4,.webm" />
   <input id="mediaOnlyInput" type="file" hidden accept=".png,.jpg,.jpeg,.webp,.gif,.avif,.mp4,.webm" />
   <input id="projectOpenInput" type="file" hidden accept=".tabrariumproj,.json" />
+  <input id="datasetFileInput" type="file" hidden accept=".csv,.tsv,.json" />
+  <input id="widgetTemplateInput" type="file" hidden accept=".json" />
+  <input id="handoffContractInput" type="file" hidden accept=".json" />
 
   <!-- Slim Top Bar: Clean Portal Header on Start View / Full IDE Menu Bar in Editor View -->
   <header class="menubar" role="banner">
@@ -99,8 +103,12 @@
             <button type="button" class="menu-item" data-action="new-gradient-theme">
               <span class="menu-item-label">新建渐变壁纸主题</span>
             </button>
+            <button type="button" class="menu-item" data-action="new-open-widget">
+              <span class="menu-item-label">新建开放式自由组件</span>
+              <span class="menu-shortcut">原型</span>
+            </button>
             <button type="button" class="menu-item" data-action="new-widget">
-              <span class="menu-item-label">新建独立组件</span>
+              <span class="menu-item-label">新建 v0.17.4 基础工坊卡</span>
             </button>
             <div class="menu-sep"></div>
             <button type="button" class="menu-item" data-action="open-project">
@@ -108,7 +116,7 @@
               <span class="menu-shortcut">Ctrl+O</span>
             </button>
             <button type="button" class="menu-item" data-action="import-file">
-              <span class="menu-item-label">导入 .tabrarium / 壁纸素材</span>
+              <span class="menu-item-label">导入 .tabrarium / 组件模板 / 素材</span>
             </button>
 
             <!-- Active Project Actions: Only visible once a project is created or opened -->
@@ -166,7 +174,17 @@
         <div class="menu-group" data-menu="examples">
           <button type="button" class="menu-trigger" aria-expanded="false">示范工程</button>
           <div class="menu-dropdown" role="menu">
-            <div class="menu-section-tag">内置参考主题（点击直接载入编辑页）</div>
+            <div class="menu-section-tag">开放式组件真实创作案例（含离线数据与交互）</div>
+            <button type="button" class="menu-item" data-action="load-demo" data-demo="qingshan">
+              <span class="menu-item-label">青山入诗 · 366日古诗词诗签</span>
+              <span class="menu-shortcut">日期槽位+366库</span>
+            </button>
+            <button type="button" class="menu-item" data-action="load-demo" data-demo="timetable">
+              <span class="menu-item-label">学林课表 · 交互式课程表日历</span>
+              <span class="menu-shortcut">周/月历+课表</span>
+            </button>
+            <div class="menu-sep"></div>
+            <div class="menu-section-tag">标准主题示范（v0.17.4 TABR03）</div>
             <button type="button" class="menu-item" data-action="load-demo" data-demo="teio">
               <span class="menu-item-label">东海帝皇 · 飞跃 · 奇迹王冠</span>
               <span class="menu-shortcut">印象风</span>
@@ -249,10 +267,16 @@
           <span>从纯净画布开始，自主上传壁纸并自由拖拽对齐部件。</span>
         </button>
 
+        <button type="button" id="welcomeNewOpenWidget" class="welcome-action-card">
+          <div class="welcome-action-icon">❖</div>
+          <strong>新建开放式组件</strong>
+          <span>零代码自由组合视觉元素、本地 CSV/JSON 数据表与受控交互。</span>
+        </button>
+
         <button type="button" id="welcomeOpenFile" class="welcome-action-card">
           <div class="welcome-action-icon">↗</div>
           <strong>打开 / 导入文件</strong>
-          <span>支持 .tabrarium 作品包、.tabrariumproj 工程或图片视频。</span>
+          <span>支持 .tabrarium、.tabrariumproj 工程、组件模板或图片视频。</span>
         </button>
 
         <button type="button" id="welcomeOpenGradient" class="welcome-action-card">
@@ -264,19 +288,27 @@
 
       <div class="welcome-bottom-row">
         <div>
-          <h2 class="welcome-section-title">示范工程（快速参考）</h2>
+          <h2 class="welcome-section-title">示范工程（含开放式组件真实案例）</h2>
           <div class="welcome-list">
+            <button type="button" class="welcome-list-btn" data-welcome-demo="qingshan">
+              <strong>青山入诗 · 366日古诗词诗签</strong>
+              <small>替换日期槽位 · 366条含闰日诗库</small>
+            </button>
+            <button type="button" class="welcome-list-btn" data-welcome-demo="timetable">
+              <strong>学林课表 · 交互式课程表日历</strong>
+              <small>周/月历切换 · 本地课表与详情</small>
+            </button>
             <button type="button" class="welcome-list-btn" data-welcome-demo="teio">
               <strong>东海帝皇 · 飞跃 · 奇迹王冠</strong>
-              <small>角色印象风</small>
+              <small>角色印象风 · TABR03</small>
             </button>
             <button type="button" class="welcome-list-btn" data-welcome-demo="blackhole">
               <strong>黑洞 · 潮汐 · 引力场</strong>
-              <small>经典参考包</small>
+              <small>经典参考包 · TABR03</small>
             </button>
             <button type="button" class="welcome-list-btn" data-welcome-demo="mountain">
               <strong>暮色山岚 · 极简渐变</strong>
-              <small>纯矢量渐变</small>
+              <small>纯矢量渐变 · TABR03</small>
             </button>
           </div>
         </div>
@@ -325,7 +357,42 @@
         <button id="largePreview" class="btn btn-sm" aria-pressed="false" title="放大画布，按 Esc 退出">放大预览</button>
         <button id="reviewColors" class="quality-link" title="查看侧栏与搜索框的颜色搭配"></button>
       </div>
-      <div class="stage-viewport-wrap">
+
+      <!-- Canvas Edit/Interact Switch & Dynamic Data / Edge-Case Simulation Bar -->
+      <div id="simBar" class="sim-bar" role="region" aria-label="画布模式与动态数据模拟">
+        <div class="sim-group">
+          <div class="mode-seg" role="group" aria-label="画布点击行为模式">
+            <button type="button" id="btnCanvasModeEdit" aria-pressed="true" title="点击只选中组件或子元素进行编辑与拖拽">画布编辑</button>
+            <button type="button" id="btnCanvasModeInteract" aria-pressed="false" title="在沙盒中体验切换视图、选择日期、展开详情与安全外链">交互预览</button>
+          </div>
+          <input type="date" id="simDateInput" class="sim-date-input" aria-label="模拟指定日期" title="指定模拟日期" />
+          <button type="button" id="simPresetLive" class="sim-chip" aria-pressed="true" title="恢复系统实时时间">实时</button>
+          <button type="button" id="simPresetCrossDay" class="sim-chip" aria-pressed="false" title="模拟 23:59:56 跨日自动跳变至次日 00:00">跨日</button>
+          <button type="button" id="simPresetCrossYear" class="sim-chip" aria-pressed="false" title="模拟 12月31日 23:59:56 跨年进入新年 1月1日">跨年</button>
+          <button type="button" id="simPresetLeapDay" class="sim-chip" aria-pressed="false" title="模拟闰年 2028-02-29 检验第366条闰日记录">闰日 02-29</button>
+        </div>
+        <div class="sim-group">
+          <button type="button" id="simToggleLongText" class="sim-chip" aria-pressed="false" title="填充极限超长文本检验截断与换行">最长文本</button>
+          <button type="button" id="simToggleEmptyData" class="sim-chip" aria-pressed="false" title="模拟本地数据表为空检验回退文案">空数据</button>
+          <button type="button" id="simToggleNarrow" class="sim-chip" aria-pressed="false" title="模拟 1024×640 紧凑窄屏桌面检验溢出保护">窄屏</button>
+          <button type="button" id="simToggleOffline" class="sim-chip" aria-pressed="false" title="模拟断网离线环境：本地诗库/课表正常可用，外链动作安全提示">离线</button>
+        </div>
+      </div>
+
+      <!-- Sandboxed Safe External HTTPS Link Confirmation Bar -->
+      <div id="safeUrlConfirmBar" class="safe-url-bar" hidden role="status">
+        <div>
+          <strong id="safeUrlTitle">安全外链沙盒确认：</strong>
+          <span id="safeUrlDesc"></span>
+          <code id="safeUrlCode" class="safe-url-code"></code>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <a id="safeUrlOpenLink" class="btn btn-primary btn-sm" href="https://so.gushiwen.cn/" target="_blank" rel="noopener noreferrer">新标签页打开 ↗</a>
+          <button type="button" id="safeUrlDismissBtn" class="btn btn-sm">关闭</button>
+        </div>
+      </div>
+
+      <div id="stageViewportWrap" class="stage-viewport-wrap">
         <div id="tbStage" class="tb-stage" aria-label="16:9 实时桌面画布">
           <!-- Wallpaper Layer -->
           <div id="tbMediaLayer" class="tb-media-layer">
@@ -407,8 +474,11 @@
               <div id="tbDockGuide" class="tb-dock-guide" hidden></div>
             </div>
 
-            <!-- Declarative Workshop Widgets (items[0..5]) -->
+            <!-- Declarative Workshop Widgets (v0.17.4 items[0..5]) -->
             <div id="tbWidgetsContainer"></div>
+
+            <!-- Open Composable Declarative Widgets (Studio Prototype System) -->
+            <div id="tbOpenWidgetsContainer"></div>
           </div>
 
           <div id="sceneLayer" hidden>
@@ -825,107 +895,312 @@
           </div>
         </section>
 
-        <!-- TAB 4: WIDGETS -->
+        <!-- TAB 4: WIDGETS (OPEN COMPOSABLE SYSTEM + LEGACY v0.17.4 CARDS) -->
         <section id="paneWidgets" class="insp-pane" role="tabpanel" aria-labelledby="tabBtnWidgets">
-          <div class="panel-section">
-            <div class="section-head">
-              <h2 class="section-title" id="cardHeading">工坊卡片</h2>
-              <button type="button" id="btnAddWidget" class="btn btn-sm">＋ 新增组件</button>
-            </div>
-            <div id="widgetsListTabs" class="chip-row"></div>
+          <div class="widget-sys-switch" role="tablist" aria-label="组件体系切换">
+            <button type="button" id="widgetSysOpenBtn" role="tab" aria-selected="true">开放式组件 · <span id="openWidgetCountBadge">0</span>/6</button>
+            <button type="button" id="widgetSysLegacyBtn" role="tab" aria-selected="false">v0.17.4 工坊卡</button>
           </div>
 
-          <div id="widgetDetailEditor" class="panel-section">
-            <div class="callout-box" id="noWidgetPlaceholder">暂无额外桌面组件。点击「＋ 新增组件」可添加便签、倒数日或进度条卡片，支持拖拽与磁吸对齐。</div>
+          <!-- SUB-PANE A: OPEN COMPOSABLE WIDGET WORKBENCH -->
+          <div id="openWidgetsSubpane" style="display:flex;flex-direction:column;gap:12px;">
+            <div class="proto-banner">
+              <strong>开放式组件原型沙盒</strong>：自由拼装视觉原语、离线结构化数据与受控交互。「下载工程」100%无损保存；导出 v0.17.4 <code>.tabrarium</code> 时自动安全降级。
+            </div>
 
-            <div id="widgetFormFields" hidden style="display:none;flex-direction:column;gap:10px;">
-              <div class="field-grid-2">
-                <div class="field-row">
-                  <label class="field-label" for="wgTypeSelect">类型</label>
-                  <select id="wgTypeSelect" class="select-control">
-                    <option value="note">便签 (note)</option>
-                    <option value="clock">时钟 (clock)</option>
-                    <option value="days">倒数日 (days)</option>
-                    <option value="date">日期 (date)</option>
-                    <option value="progress">进度条 (progress)</option>
+            <div class="panel-section">
+              <div class="section-head">
+                <h2 class="section-title">新建与模板复用</h2>
+                <button type="button" id="btnImportWidgetTpl" class="btn btn-sm" title="导入 .tabwidget.json 组件模板">导入模板</button>
+              </div>
+              <div class="archetype-grid">
+                <button type="button" id="btnAddOpenBlank" class="archetype-btn">
+                  <strong>＋ 空白自由组件</strong>
+                  <small>零代码自由拼装元素</small>
+                </button>
+                <button type="button" id="btnAddOpenPoem" class="archetype-btn">
+                  <strong>＋ 青山入诗诗签</strong>
+                  <small>替换日期 · 366含闰日库</small>
+                </button>
+                <button type="button" id="btnAddOpenCourse" class="archetype-btn">
+                  <strong>＋ 学林课程表日历</strong>
+                  <small>周/月历 · 本地课表详情</small>
+                </button>
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                  <select id="savedWidgetTplSelect" class="select-control" aria-label="我的组件模板库">
+                    <option value="">我的已存模板…</option>
                   </select>
+                  <button type="button" id="btnSpawnSavedTpl" class="btn btn-sm">从模板创建</button>
                 </div>
-                <div class="field-row">
-                  <label class="field-label" for="wgStyleSelect">外框</label>
-                  <select id="wgStyleSelect" class="select-control">
-                    <option value="soft">圆角 (soft)</option>
-                    <option value="pill">胶囊 (pill)</option>
-                    <option value="tile">方砖 (tile)</option>
-                  </select>
+              </div>
+              <div id="openWidgetsListTabs" class="chip-row" style="margin-top:4px;"></div>
+            </div>
+
+            <div id="noOpenWidgetBox" class="callout-box">
+              当前作品尚无开放式组件。点击上方「＋ 空白自由组件」、「＋ 青山入诗诗签」或「＋ 学林课程表日历」，即可用同一套声明式机制创作动态交互组件。
+            </div>
+
+            <div id="openWidgetEditorWrap" hidden style="display:none;flex-direction:column;gap:12px;">
+              <!-- 1. Slot, Size, Coordinates & Template Actions -->
+              <div class="panel-section">
+                <div class="section-head">
+                  <h2 class="section-title">槽位、尺寸与复用</h2>
+                  <div style="display:flex;gap:4px;">
+                    <button type="button" id="btnDuplicateOpenWidget" class="btn btn-sm" title="复制当前组件">复制</button>
+                    <button type="button" id="btnSaveOpenWidgetTpl" class="btn btn-sm" title="保存到此浏览器组件模板库">存模板</button>
+                    <button type="button" id="btnExportOpenWidgetTpl" class="btn btn-sm" title="下载独立 .tabwidget.json 模板文件">导出模板</button>
+                    <button type="button" id="btnDeleteOpenWidget" class="btn btn-ghost btn-sm" style="color:var(--err);">删除</button>
+                  </div>
+                </div>
+
+                <div class="field-grid-2">
+                  <div class="field-row">
+                    <label class="field-label" for="owNameInput">组件名称</label>
+                    <input id="owNameInput" class="input-control" type="text" maxlength="40" />
+                  </div>
+                  <div class="field-row">
+                    <label class="field-label" for="owSlotSelect">放置位置 / 宿主槽位</label>
+                    <select id="owSlotSelect" class="select-control">
+                      <option value="free">自由放置（独立坐标）</option>
+                      <option value="today">替换桌面「原生日期」槽位</option>
+                      <option value="time">替换桌面「原生时钟」槽位</option>
+                      <option value="classic_calendar">替换「经典常显月历」槽位</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="field-grid-2">
+                  <div class="field-row">
+                    <label class="field-label" for="owWidthRange"><span>宽度</span><span id="owWidthVal" class="field-val">32 cqw</span></label>
+                    <input type="range" id="owWidthRange" min="14" max="72" value="32" />
+                  </div>
+                  <div class="field-row">
+                    <label class="field-label" for="owScaleRange"><span>整体缩放</span><span id="owScaleVal" class="field-val">100%</span></label>
+                    <input type="range" id="owScaleRange" min="65" max="150" value="100" />
+                  </div>
+                </div>
+
+                <div id="owFreeCoordsRow" class="field-grid-3">
+                  <div class="field-row">
+                    <label class="field-label" for="owXRange"><span>X 位置</span><span id="owXVal" class="field-val">50%</span></label>
+                    <input type="range" id="owXRange" min="4" max="96" step="0.5" value="50" />
+                  </div>
+                  <div class="field-row">
+                    <label class="field-label" for="owYRange"><span>Y 位置</span><span id="owYVal" class="field-val">50%</span></label>
+                    <input type="range" id="owYRange" min="4" max="94" step="0.5" value="50" />
+                  </div>
+                  <div class="field-row">
+                    <label class="field-label" for="owZIndexRange"><span>层级</span><span id="owZIndexVal" class="field-val">2</span></label>
+                    <input type="range" id="owZIndexRange" min="1" max="12" step="1" value="2" />
+                  </div>
                 </div>
               </div>
 
-              <div class="field-row">
-                <div class="field-label">
-                  <label for="wgTextInput">工坊卡文字</label>
-                  <button type="button" id="btnDeleteWidget" class="btn btn-ghost btn-sm" style="color:var(--err);">删除</button>
+              <!-- 2. Global Theme vs Individual Component Style Separation -->
+              <div class="panel-section">
+                <div class="section-head">
+                  <h2 class="section-title">外观样式（主题分离）</h2>
                 </div>
-                <p class="studio-hint">不勾选解析时按原文显示。双花括号可引用时间和日期，卡片前后顺序决定重叠时的显示顺序。</p>
-                <input id="wgTextInput" class="input-control" type="text" maxlength="180" />
-                <label><input id="wgDynamic" type="checkbox"> 解析双花括号表达式</label>
+                <div class="field-grid-2">
+                  <div class="field-row">
+                    <label class="field-label" for="owStyleModeSelect">样式来源</label>
+                    <select id="owStyleModeSelect" class="select-control">
+                      <option value="inherit">跟随全局主题皮肤 (@theme)</option>
+                      <option value="independent">组件独立专属配色</option>
+                    </select>
+                  </div>
+                  <div class="field-row">
+                    <label class="field-label" for="owFontSelect">默认字体</label>
+                    <select id="owFontSelect" class="select-control">
+                      <option value="sans">无衬线 (Sans)</option>
+                      <option value="serif">古风衬线 (Serif)</option>
+                      <option value="mono">等宽数字 (Mono)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div id="owIndepColorsGrid" class="field-grid-2">
+                  <div class="field-row">
+                    <span class="field-label">底板色</span>
+                    <div class="color-field"><input type="color" id="owPaperPicker" /><input type="text" id="owPaperText" maxlength="7" /></div>
+                  </div>
+                  <div class="field-row">
+                    <span class="field-label">文字色</span>
+                    <div class="color-field"><input type="color" id="owInkPicker" /><input type="text" id="owInkText" maxlength="7" /></div>
+                  </div>
+                  <div class="field-row">
+                    <span class="field-label">强调色</span>
+                    <div class="color-field"><input type="color" id="owAccentPicker" /><input type="text" id="owAccentText" maxlength="7" /></div>
+                  </div>
+                  <div class="field-row">
+                    <span class="field-label">边线色</span>
+                    <div class="color-field"><input type="color" id="owRimPicker" /><input type="text" id="owRimText" maxlength="7" /></div>
+                  </div>
+                </div>
+
+                <div class="field-grid-2">
+                  <div class="field-row">
+                    <label class="field-label" for="owAlphaRange"><span>底板浓度</span><span id="owAlphaVal" class="field-val">78%</span></label>
+                    <input type="range" id="owAlphaRange" min="0" max="100" value="78" />
+                  </div>
+                  <div class="field-row">
+                    <label class="field-label" for="owBlurRange"><span>毛玻璃</span><span id="owBlurVal" class="field-val">16 px</span></label>
+                    <input type="range" id="owBlurRange" min="0" max="36" value="16" />
+                  </div>
+                  <div class="field-row">
+                    <label class="field-label" for="owRadiusRange"><span>圆角</span><span id="owRadiusVal" class="field-val">18 px</span></label>
+                    <input type="range" id="owRadiusRange" min="0" max="32" value="18" />
+                  </div>
+                  <div class="field-row">
+                    <label class="field-label" for="owPadRange"><span>内边距</span><span id="owPadVal" class="field-val">14 px</span></label>
+                    <input type="range" id="owPadRange" min="4" max="28" value="14" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. Composable Visual Element Tree & Zero-Code Property Inspector -->
+              <div class="panel-section">
+                <div class="section-head">
+                  <h2 class="section-title">元素组合树</h2>
+                  <div style="display:flex;gap:4px;">
+                    <select id="owAddElTypeSelect" class="select-control" style="height:26px;font-size:11.5px;padding:0 6px;" aria-label="选择要添加的元素类型">
+                      <option value="text">文字</option>
+                      <option value="box">分组容器</option>
+                      <option value="badge">标签/印章</option>
+                      <option value="date">日期/周月历</option>
+                      <option value="list">数据重复列表</option>
+                      <option value="button">交互按钮</option>
+                      <option value="icon">安全图标</option>
+                      <option value="shape">分割线/形状</option>
+                      <option value="image">本地小图/纹样</option>
+                    </select>
+                    <button type="button" id="btnOwAddElement" class="btn btn-primary btn-sm">＋ 添加</button>
+                  </div>
+                </div>
+                <p class="studio-hint">在「画布编辑」模式下点击画布上的任意元素可直接定位到此处修改属性与交互动作。</p>
+                <div id="owElementTree" class="el-tree-list" role="listbox" aria-label="组件元素层级树"></div>
                 <div class="field-grid-3">
-                  <select class="select-control" aria-label="文字对齐" id="wgAlign"><option value="left">左对齐</option><option value="center">居中</option><option value="right">右对齐</option></select>
-                  <button type="button" class="btn btn-sm" id="moveUp">前移</button>
-                  <button type="button" class="btn btn-sm" id="moveDown">后移</button>
+                  <button type="button" id="btnOwElUp" class="btn btn-sm">上移</button>
+                  <button type="button" id="btnOwElDown" class="btn btn-sm">下移</button>
+                  <button type="button" id="btnOwElDelete" class="btn btn-sm" style="color:var(--err);">删除元素</button>
                 </div>
-                <div class="chip-row">
-                  <button type="button" class="var-chip" data-insert="{{time}}">{{time}}</button>
-                  <button type="button" class="var-chip" data-insert="{{today}}">{{today}}</button>
-                  <button type="button" class="var-chip" data-insert="{{hour < 12 ? '早安' : '你好'}}">条件问候</button>
-                  <button type="button" class="var-chip" data-insert="{{dayPercent}}%">{{dayPercent}}%</button>
-                </div>
+                <div id="owElementPropsForm" style="display:flex;flex-direction:column;gap:9px;margin-top:4px;padding-top:8px;border-top:1px solid var(--border-subtle);"></div>
               </div>
 
-              <div class="field-grid-3">
-                <div class="field-row">
-                  <label class="field-label" for="wgDateInput">目标日期</label>
-                  <input id="wgDateInput" class="input-control" type="date" />
+              <!-- 4. Structured Offline Datasets (JSON / CSV / Visual Spreadsheet) -->
+              <div class="panel-section">
+                <div class="section-head">
+                  <h2 class="section-title">本地离线数据表</h2>
+                  <button type="button" id="btnOwAddDataset" class="btn btn-sm">＋ 新增表</button>
                 </div>
-                <div class="field-row">
-                  <label class="field-label" for="wgFontSelect">字体</label>
-                  <select id="wgFontSelect" class="select-control">
-                    <option value="sans">无衬线</option>
-                    <option value="serif">衬线</option>
-                    <option value="mono">等宽</option>
-                  </select>
-                </div>
-                <div class="field-row">
-                  <label class="field-label" for="wgPeriodSelect">进度周期</label>
-                  <select id="wgPeriodSelect" class="select-control">
-                    <option value="day">今日</option>
-                    <option value="year">年度</option>
-                  </select>
-                </div>
+                <p class="studio-hint">所有数据 100% 离线随工程存储，不联网请求第三方站点，不读取任何浏览器隐私数据。</p>
+                <div id="owDatasetsContainer" style="display:flex;flex-direction:column;gap:8px;"></div>
               </div>
+            </div>
+          </div>
 
-              <div class="field-grid-2">
-                <div class="field-row">
-                  <span class="field-label">文字色</span>
-                  <div class="color-field"><input type="color" id="wgInkPicker" /><input type="text" id="wgInkText" maxlength="7" /></div>
-                </div>
-                <div class="field-row">
-                  <span class="field-label">底板色</span>
-                  <div class="color-field"><input type="color" id="wgPaperPicker" /><input type="text" id="wgPaperText" maxlength="7" /></div>
-                </div>
+          <!-- SUB-PANE B: LEGACY v0.17.4 WORKSHOP CARDS (Preserved 100%) -->
+          <div id="legacyWidgetsSubpane" hidden style="display:none;flex-direction:column;gap:12px;">
+            <div class="panel-section">
+              <div class="section-head">
+                <h2 class="section-title" id="cardHeading">工坊卡片</h2>
+                <button type="button" id="btnAddWidget" class="btn btn-sm">＋ 新增组件</button>
               </div>
+              <div id="widgetsListTabs" class="chip-row"></div>
+            </div>
 
-              <div class="field-grid-3">
-                <div class="field-row">
-                  <label class="field-label" for="wgAlphaRange"><span>浓度</span><span id="wgAlphaVal" class="field-val">68%</span></label>
-                  <input type="range" id="wgAlphaRange" min="0" max="100" value="68" />
+            <div id="widgetDetailEditor" class="panel-section">
+              <div class="callout-box" id="noWidgetPlaceholder">暂无额外 v0.17.4 基础工坊卡。点击「＋ 新增组件」可添加便签、倒数日或进度条卡片，可直接无损导出至 Tabrarium v0.17.4。</div>
+
+              <div id="widgetFormFields" hidden style="display:none;flex-direction:column;gap:10px;">
+                <div class="field-grid-2">
+                  <div class="field-row">
+                    <label class="field-label" for="wgTypeSelect">类型</label>
+                    <select id="wgTypeSelect" class="select-control">
+                      <option value="note">便签 (note)</option>
+                      <option value="clock">时钟 (clock)</option>
+                      <option value="days">倒数日 (days)</option>
+                      <option value="date">日期 (date)</option>
+                      <option value="progress">进度条 (progress)</option>
+                    </select>
+                  </div>
+                  <div class="field-row">
+                    <label class="field-label" for="wgStyleSelect">外框</label>
+                    <select id="wgStyleSelect" class="select-control">
+                      <option value="soft">圆角 (soft)</option>
+                      <option value="pill">胶囊 (pill)</option>
+                      <option value="tile">方砖 (tile)</option>
+                    </select>
+                  </div>
                 </div>
+
                 <div class="field-row">
-                  <label class="field-label" for="wgScaleRange"><span>缩放</span><span id="wgScaleVal" class="field-val">100%</span></label>
-                  <input type="range" id="wgScaleRange" min="60" max="180" value="100" />
+                  <div class="field-label">
+                    <label for="wgTextInput">工坊卡文字</label>
+                    <button type="button" id="btnDeleteWidget" class="btn btn-ghost btn-sm" style="color:var(--err);">删除</button>
+                  </div>
+                  <p class="studio-hint">不勾选解析时按原文显示。双花括号可引用时间和日期，卡片前后顺序决定重叠时的显示顺序。</p>
+                  <input id="wgTextInput" class="input-control" type="text" maxlength="180" />
+                  <label><input id="wgDynamic" type="checkbox"> 解析双花括号表达式</label>
+                  <div class="field-grid-3">
+                    <select class="select-control" aria-label="文字对齐" id="wgAlign"><option value="left">左对齐</option><option value="center">居中</option><option value="right">右对齐</option></select>
+                    <button type="button" class="btn btn-sm" id="moveUp">前移</button>
+                    <button type="button" class="btn btn-sm" id="moveDown">后移</button>
+                  </div>
+                  <div class="chip-row">
+                    <button type="button" class="var-chip" data-insert="{{time}}">{{time}}</button>
+                    <button type="button" class="var-chip" data-insert="{{today}}">{{today}}</button>
+                    <button type="button" class="var-chip" data-insert="{{hour < 12 ? '早安' : '你好'}}">条件问候</button>
+                    <button type="button" class="var-chip" data-insert="{{dayPercent}}%">{{dayPercent}}%</button>
+                  </div>
                 </div>
-                <div class="field-row">
-                  <label class="field-label" for="wgTiltRange"><span>倾角</span><span id="wgTiltVal" class="field-val">0°</span></label>
-                  <input type="range" id="wgTiltRange" min="-30" max="30" value="0" />
+
+                <div class="field-grid-3">
+                  <div class="field-row">
+                    <label class="field-label" for="wgDateInput">目标日期</label>
+                    <input id="wgDateInput" class="input-control" type="date" />
+                  </div>
+                  <div class="field-row">
+                    <label class="field-label" for="wgFontSelect">字体</label>
+                    <select id="wgFontSelect" class="select-control">
+                      <option value="sans">无衬线</option>
+                      <option value="serif">衬线</option>
+                      <option value="mono">等宽</option>
+                    </select>
+                  </div>
+                  <div class="field-row">
+                    <label class="field-label" for="wgPeriodSelect">进度周期</label>
+                    <select id="wgPeriodSelect" class="select-control">
+                      <option value="day">今日</option>
+                      <option value="year">年度</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="field-grid-2">
+                  <div class="field-row">
+                    <span class="field-label">文字色</span>
+                    <div class="color-field"><input type="color" id="wgInkPicker" /><input type="text" id="wgInkText" maxlength="7" /></div>
+                  </div>
+                  <div class="field-row">
+                    <span class="field-label">底板色</span>
+                    <div class="color-field"><input type="color" id="wgPaperPicker" /><input type="text" id="wgPaperText" maxlength="7" /></div>
+                  </div>
+                </div>
+
+                <div class="field-grid-3">
+                  <div class="field-row">
+                    <label class="field-label" for="wgAlphaRange"><span>浓度</span><span id="wgAlphaVal" class="field-val">68%</span></label>
+                    <input type="range" id="wgAlphaRange" min="0" max="100" value="68" />
+                  </div>
+                  <div class="field-row">
+                    <label class="field-label" for="wgScaleRange"><span>缩放</span><span id="wgScaleVal" class="field-val">100%</span></label>
+                    <input type="range" id="wgScaleRange" min="60" max="180" value="100" />
+                  </div>
+                  <div class="field-row">
+                    <label class="field-label" for="wgTiltRange"><span>倾角</span><span id="wgTiltVal" class="field-val">0°</span></label>
+                    <input type="range" id="wgTiltRange" min="-30" max="30" value="0" />
+                  </div>
                 </div>
               </div>
             </div>
@@ -936,7 +1211,7 @@
         <section id="paneProtocol" class="insp-pane" role="tabpanel" aria-labelledby="tabBtnProtocol">
           <div class="panel-section">
             <div class="section-head">
-              <h2 class="section-title">作品包结构</h2>
+              <h2 class="section-title">作品包结构 (v0.17.4)</h2>
               <span id="packetTotalReadout" class="field-val">0.00 MB</span>
             </div>
             <div class="packet-bar">
@@ -947,15 +1222,37 @@
             </div>
           </div>
 
+          <!-- Open Widget Host Contract & Capability Downgrade Matrix -->
+          <div class="panel-section" id="openContractSection">
+            <div class="section-head">
+              <h2 class="section-title">协议协作与版本差异降级</h2>
+              <div style="display:flex;gap:4px;">
+                <button type="button" id="btnLoadHandoffContract" class="btn btn-sm" title="载入主扩展 Tabrarium-CustomWidget-Handoff 能力合同 JSON">载入合同</button>
+                <button type="button" id="btnExportProtoContract" class="btn btn-sm" title="导出当前 Studio 开放组件原型合同规范 JSON">导出规范</button>
+              </div>
+            </div>
+            <p class="studio-hint" id="contractStatusText"></p>
+            <div id="downgradeStrategyWrap" hidden style="display:none;flex-direction:column;gap:8px;">
+              <div class="field-row">
+                <label class="field-label" for="v0174DowngradeSelect">.tabrarium (v0.17.4) 兼容导出策略</label>
+                <select id="v0174DowngradeSelect" class="select-control">
+                  <option value="downgrade_cards">降级编译为 v0.17.4 兼容工坊卡并同步槽位显隐（推荐）</option>
+                  <option value="appearance_only">仅导出主题外观与基础卡片（省略开放组件）</option>
+                </select>
+              </div>
+              <div id="capabilityDiffBox" class="cap-diff-box"></div>
+            </div>
+          </div>
+
           <div class="panel-section">
             <div class="section-head"><h2 class="section-title">导出前检查</h2></div>
-            <p class="studio-hint">格式检查与可读性检查分开。下载工程可继续编辑，导出作品用于扩展。确认时可修改作品名。</p>
+            <p class="studio-hint">格式检查与可读性检查分开。下载工程可无损保留开放组件与完整本地数据，导出 .tabrarium 用于现有扩展。</p>
             <ul id="validationChecklist" class="check-list"></ul>
           </div>
 
           <div class="panel-section">
             <div class="section-head">
-              <h2 class="section-title">Manifest JSON</h2>
+              <h2 class="section-title">Manifest JSON (TABR02/03)</h2>
               <div style="display:flex;gap:5px;">
                 <button type="button" id="btnCopyManifestJson" class="btn btn-sm">复制</button>
                 <button type="button" id="cancelJson" class="btn btn-sm">取消修改</button>
@@ -967,8 +1264,8 @@
 
           <div class="panel-section">
             <div class="field-grid-2">
-              <button type="button" id="btnSaveProjectBottom" class="btn">下载工程</button>
-              <button type="button" id="btnExportPackageBottom" class="btn btn-primary">导出 .tabrarium</button>
+              <button type="button" id="btnSaveProjectBottom" class="btn">下载完整工程 (.tabrariumproj)</button>
+              <button type="button" id="btnExportPackageBottom" class="btn btn-primary">兼容导出 .tabrarium</button>
             </div>
             <button type="button" id="btnExtractRawMedia" class="btn" style="width:100%;">仅导出内嵌壁纸素材</button>
           </div>
@@ -977,13 +1274,49 @@
     </aside>
   </div>
 
-  <!-- Tutorial Modal -->
+  <!-- Visual Dataset Table Editor Modal -->
+  <dialog id="datasetModal" aria-labelledby="dsModalTitle">
+    <div class="ds-modal-wrap">
+      <header class="ds-modal-head">
+        <div>
+          <h2 id="dsModalTitle" style="margin:0;font-size:17px;">本地结构化数据表编辑器</h2>
+          <small id="dsModalStats" style="color:var(--ink-secondary);font-size:12px;"></small>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" id="dsModalImportBtn" class="btn btn-sm">导入 CSV / JSON</button>
+          <button type="button" id="dsModalExportCsvBtn" class="btn btn-sm">导出 CSV</button>
+          <button type="button" id="dsModalExportJsonBtn" class="btn btn-sm">导出 JSON</button>
+          <button type="button" id="dsModalCloseBtn" class="btn btn-ghost btn-sm">关闭</button>
+        </div>
+      </header>
+      <div class="ds-modal-toolbar">
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <input id="dsSearchInput" class="input-control" style="width:220px;height:28px;" type="search" placeholder="搜索记录（如 02-29、李白、周一）…" />
+          <button type="button" id="dsAddRowBtn" class="btn btn-primary btn-sm">＋ 新增记录行</button>
+          <button type="button" id="dsAddColBtn" class="btn btn-sm">＋ 新增字段列</button>
+        </div>
+        <span style="font-size:11.5px;color:var(--ink-secondary);">离线沙盒上限：单表 ≤ 400 行 · ≤ 12 列 · 单元格 ≤ 240 字</span>
+      </div>
+      <div class="ds-table-scroll">
+        <table class="ds-table">
+          <thead id="dsTableHead"></thead>
+          <tbody id="dsTableBody"></tbody>
+        </table>
+      </div>
+      <footer class="ds-modal-foot">
+        <span id="dsFilterHint" style="font-size:12px;color:var(--ink-secondary);"></span>
+        <button type="button" id="dsModalDoneBtn" class="btn btn-primary">完成编辑</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- Naming, Problem & Tutorial Modals -->
   <dialog id="naming" aria-labelledby="namingTitle">
     <form id="namingForm" novalidate>
       <h2 id="namingTitle"></h2>
       <p class="studio-hint" id="namingHelp"></p>
       <label for="outputName"><span id="nameLabel">作品名称</span><span id="nameCount"></span></label>
-      <input class="input-control" id="outputName" autocomplete="off" aria-describedby="nameError nameResult" placeholder="例如，暮色山岚" autofocus />
+      <input class="input-control" id="outputName" autocomplete="off" aria-describedby="nameError nameResult" placeholder="例如，青山入诗" autofocus />
       <div id="nameError" role="alert"></div>
       <div id="nameResult"></div>
       <div id="shareNotice"></div>
@@ -999,33 +1332,29 @@
   <dialog id="tutorialModal" class="modal-backdrop" aria-labelledby="tutorialTitle">
     <div class="modal-dialog">
       <div class="modal-header">
-        <h2 id="tutorialTitle">五步制作 Tabrarium 主题指南</h2>
+        <h2 id="tutorialTitle">五步制作 Tabrarium 主题与开放组件指南</h2>
         <button type="button" id="closeTutorialBtn" class="btn btn-ghost btn-sm">关闭</button>
       </div>
       <div class="modal-body">
         <div class="guide-step">
           <div class="guide-step-num">1</div>
-          <div><strong>新建或打开工程</strong>在左上角「文件」菜单中新建空白主题、渐变主题，或直接拖入既有 <code>.tabrarium</code> / <code>.tabrariumproj</code> 文件二次编辑。</div>
+          <div><strong>新建或载入示范案例</strong>在「示范工程」可直接打开《青山入诗 · 366日诗签》或《学林课表 · 课程表日历》，也可新建空白主题与自由组件。</div>
         </div>
         <div class="guide-step">
           <div class="guide-step-num">2</div>
-          <div><strong>导入壁纸或合成动态特效</strong>在「壁纸」面板上传图片/视频。若只有静态插画，可开启无缝动态特效并点击「合成视频并替换壁纸」。</div>
+          <div><strong>导入壁纸与留白构图</strong>在「壁纸」面板上传原片或合成无缝动态视频；开启底部「留白参考线」拖拽对齐桌面核心部件。</div>
         </div>
         <div class="guide-step">
           <div class="guide-step-num">3</div>
-          <div><strong>拖拽布局与磁吸对齐</strong>打开底部「留白参考线」，在画布上拖拽时间、日期和搜索框。移动时会自动吸附中线、三分线及相邻部件；按住 <code>Alt</code> 可自由微调。</div>
+          <div><strong>零代码自由组合开放组件</strong>在「组件 → 开放式组件」中拼装容器、文字、印章、周/月历、重复列表与按钮，导入或编辑本地 CSV/JSON 数据表，绑定宿主槽位并配置受控交互。</div>
         </div>
         <div class="guide-step">
           <div class="guide-step-num">4</div>
-          <div><strong>智能取色与皮肤定制</strong>点击「智能取色」自动生成和谐的 6 色皮肤，编辑器会自动将外层 <code>look.accent</code> 锁定在扩展允许的 5 个预设枚举中。</div>
+          <div><strong>多态交互与极端场景模拟</strong>切换画布上方「画布编辑 / 交互预览」，一键测试跨日、跨年、闰日 <code>02-29</code>、最长文本、空数据回退、窄屏与离线环境。</div>
         </div>
         <div class="guide-step">
           <div class="guide-step-num">5</div>
-          <div><strong>保存草稿与导出作品</strong>「保存草稿」只写入当前浏览器。用「下载工程」保留原片，超过 64 MiB 的工程请用本候选版打开。「导出」生成分享包。在扩展的创意工坊导入预览，保存到本机，再从已安装选择应用范围或放置组件。</div>
-        </div>
-        <div class="guide-step" style="background:var(--bg-subtle);border-radius:8px;padding:10px 12px;margin-top:4px;">
-          <div class="guide-step-num" style="background:var(--ink-secondary);">规</div>
-          <div><strong>独立风格用 TABR03，其他作品用 TABR02</strong>8 字节签名含 CR LF，4 字节大端整数记录 UTF-8 清单长度（最多 32768 字节）。原片最多 512 MiB，单帧最多 1 亿像素。旧版可能仅支持 96 MiB、4800 万像素。</div>
+          <div><strong>完整工程保存与 v0.17.4 兼容降级导出</strong>「保存草稿」或「下载工程 (.tabrariumproj)」无损保存全部开放组件与数据表；「导出 (.tabrarium)」生成符合现有 Tabrarium v0.17.4 (TABR02/03) 严格规范的兼容分享包，并清晰列出版本能力差异。</div>
         </div>
       </div>
     </div>
@@ -1034,6 +1363,6 @@
   <!-- Toast -->
   <div id="toastNotice" class="toast-notice" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/studio-app.js?v=studio10"></script>
+  <script type="module" src="./js/studio-app.js?v=studio11"></script>
 </body>
 </html>

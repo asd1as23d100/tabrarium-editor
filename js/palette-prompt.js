@@ -4,7 +4,7 @@
  * 2) AI Golden Negative-Space Wallpaper Prompt & Universal Agent Workflow Prompt Builder
  */
 
-import { nearestOuterAccent, hexToRgb } from "./tabrarium-protocol.js?v=studio10";
+import { nearestOuterAccent, hexToRgb } from "./tabrarium-protocol.js?v=studio11";
 
 function rgbToHex(r, g, b) {
   const clamp = (n) => Math.max(0, Math.min(255, Math.round(n)));

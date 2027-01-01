@@ -5,7 +5,7 @@
  */
 
 const CACHE_PREFIX = "tabrarium-studio-";
-const CACHE_NAME = `${CACHE_PREFIX}studio10`;
+const CACHE_NAME = `${CACHE_PREFIX}studio11`;
 
 const MOBILE_UA_RE =
   /Android.*Mobile|iPhone|iPod|Windows Phone|IEMobile|Opera Mini|BlackBerry|HarmonyOS|OpenHarmony|ArkWeb|MicroMessenger|MQQBrowser|QQ\/|Quark|UCBrowser|MiuiBrowser|HeyTapBrowser|VivoBrowser|HuaweiBrowser|HonorBrowser|baiduboxapp|SogouMobileBrowser|AlipayClient|DingTalk|Lark|Feishu|Weibo|\bPhone\b|\bMobi(?:le)?\b/i;
@@ -14,14 +14,18 @@ const CORE_ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./styles.css?v=studio10",
-  "./preview.css?v=studio10",
-  "./js/preview.js?v=studio10",
-  "./js/projects.js?v=studio10",
-  "./js/studio-app.js?v=studio10",
-  "./js/tabrarium-protocol.js?v=studio10",
-  "./js/palette-prompt.js?v=studio10",
-  "./js/fx-compositor.js?v=studio10",
+  "./styles.css?v=studio11",
+  "./preview.css?v=studio11",
+  "./open-widgets.css?v=studio11",
+  "./js/sample-datasets.js?v=studio11",
+  "./js/open-widgets.js?v=studio11",
+  "./js/open-widgets-ui.js?v=studio11",
+  "./js/preview.js?v=studio11",
+  "./js/projects.js?v=studio11",
+  "./js/studio-app.js?v=studio11",
+  "./js/tabrarium-protocol.js?v=studio11",
+  "./js/palette-prompt.js?v=studio11",
+  "./js/fx-compositor.js?v=studio11",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
 ];
